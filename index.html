@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ryuu Circuit Lab — Half & Full Adder from NAND</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0b1020; color:#e8ecf8; margin:0; padding:24px; }
+  h1 { font-size:1.6rem; } .sub { color:#9aa7c7; }
+  .card { background:#141b33; border:1px solid #26315c; border-radius:14px; padding:18px; margin:16px 0; max-width:560px; }
+  button.bit { font-size:1.3rem; width:56px; height:56px; border-radius:12px; border:2px solid #3b4a86;
+    background:#1b2447; color:#fff; cursor:pointer; margin:4px; }
+  button.bit.on { background:#f5b301; color:#111; border-color:#f5b301; }
+  .out { font-size:1.2rem; margin-top:10px; } .out b { color:#f5b301; }
+  table { border-collapse:collapse; margin-top:10px; } td,th { border:1px solid #26315c; padding:4px 12px; text-align:center; }
+  tr.active td { background:#26315c; }
+</style>
+</head>
+<body>
+<h1>⚡ Ryuu Circuit Lab</h1>
+<p class="sub">Half adder &amp; full adder built only from NAND gates — TapeOut style. Flip the inputs, try to break it.</p>
+
+<div class="card">
+  <h2>Half Adder (5 NAND gates)</h2>
+  <button class="bit" id="ha-a">0</button> A
+  <button class="bit" id="ha-b">0</button> B
+  <div class="out">SUM = <b id="ha-sum">0</b> &nbsp; CARRY = <b id="ha-carry">0</b></div>
+</div>
+
+<div class="card">
+  <h2>Full Adder</h2>
+  <button class="bit" id="fa-a">0</button> A
+  <button class="bit" id="fa-b">0</button> B
+  <button class="bit" id="fa-c">0</button> Carry-in
+  <div class="out">SUM = <b id="fa-sum">0</b> &nbsp; CARRY = <b id="fa-carry">0</b></div>
+  <table id="fa-table"><tr><th>A</th><th>B</th><th>Cin</th><th>Sum</th><th>Carry</th></tr></table>
+</div>
+
+<p class="sub">Day 9/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
+
+<script src="circuits.js"></script>
+<script>
+  const state = { "ha-a":0, "ha-b":0, "fa-a":0, "fa-b":0, "fa-c":0 };
+  const table = document.getElementById("fa-table");
+  for (const a of [0,1]) for (const b of [0,1]) for (const c of [0,1]) {
+    const r = fullAdder(a,b,c);
+    const row = table.insertRow();
+    row.id = `row-${a}${b}${c}`;
+    row.innerHTML = `<td>${a}</td><td>${b}</td><td>${c}</td><td>${r.sum}</td><td>${r.carry}</td>`;
+  }
+  function render() {
+    for (const id in state) {
+      const el = document.getElementById(id);
+      el.textContent = state[id];
+      el.classList.toggle("on", state[id] === 1);
+    }
+    const ha = halfAdder(state["ha-a"], state["ha-b"]);
+    document.getElementById("ha-sum").textContent = ha.sum;
+    document.getElementById("ha-carry").textContent = ha.carry;
+    const fa = fullAdder(state["fa-a"], state["fa-b"], state["fa-c"]);
+    document.getElementById("fa-sum").textContent = fa.sum;
+    document.getElementById("fa-carry").textContent = fa.carry;
+    document.querySelectorAll("#fa-table tr").forEach(r => r.classList.remove("active"));
+    document.getElementById(`row-${state["fa-a"]}${state["fa-b"]}${state["fa-c"]}`).classList.add("active");
+  }
+  for (const id in state) document.getElementById(id).onclick = () => { state[id] ^= 1; render(); };
+  render();
+</script>
+</body>
+</html>
