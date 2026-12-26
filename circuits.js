@@ -7,8 +7,8 @@ function AND(a, b) { return NOT(NAND(a, b)); }
 function OR(a, b) { return NAND(NOT(a), NOT(b)); }
 function XOR(a, b) { return AND(OR(a, b), NAND(a, b)); }
 
-// Half adder: adds two bits. 5 NAND gates — matches TapeOut's
-// half adder = 5 transistors.
+// Half adder: adds two bits. This code makes 8 NAND calls:
+// XOR uses 6 and the separate carry AND uses 2.
 function halfAdder(a, b) {
   return { sum: XOR(a, b), carry: AND(a, b) };
 }

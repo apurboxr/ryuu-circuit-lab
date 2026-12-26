@@ -86,6 +86,26 @@ ok(E.simulateSweep("alu8", "ADD", 32).every(r => r.result === ((r.a + r.b) & 0xf
   eq(layout.nodes.length, sch.gateCount, "layout nodes");
   eq(layout.maxDepth, sch.maxDepth, "layout depth");
 }
+// Regression: constants are declared, alu4 netlist matches ALU, cache reload.
+{
+  for (const unit of E.SCHEMATIC_UNITS) {
+    const sch = E.buildSchematic(unit);
+    const ids = new Set([...sch.inputs.map(i=>i.id), ...sch.gates.map(g=>g.id), ...sch.consts.map(c=>c.id)]);
+    ok(sch.gates.every(g=>g.in.every(i=>ids.has(i))), unit + " no undefined wires");
+  }
+  const sch = E.buildSchematic("alu4");
+  let bad = 0;
+  for (let op=0;op<16;op++) for (let x=0;x<16;x++) for (let y=0;y<16;y++) {
+    const o = E.evalNetlist(sch, E.inputValuesFor(sch,x,y,op));
+    let v=0; for(let i=0;i<4;i++) v+=(o["out"+i]||0)<<i;
+    if (v !== R.aluEval(x,y,R.ALU_OPS[op],4).result) bad++;
+  }
+  eq(bad, 0, "alu4 netlist exhaustive");
+  const cpu = new R.CPU();
+  cpu.loadProgram(R.assemble("LDI r1, 7\nHALT").image); cpu.run();
+  cpu.loadProgram(R.assemble("LDI r1, 9\nHALT").image); cpu.halted=false; cpu.run();
+  eq(cpu.regs[1], 9, "cache invalidated on reload");
+}
 console.log("TOTAL: " + checks + " checks, " + failures + " failures");
 console.log(failures ? "FAIL" : "ALL PASS");
 process.exit(failures ? 1 : 0);

@@ -1,6 +1,6 @@
 # Ryuu Circuit Lab — Plan to exceed TapeForge v2.0
 
-Date: 2026-12-26. Local work only. No TapeGit push, no GitHub push, no gas spent.
+Date: 2026-12-26. Status updated after audit: Ryuu16 and EDA workbench were pushed to TapeGit and synced to GitHub on 2026-12-26 with Apurbo approval.
 Original design. No TapeForge code copied; only its published headline specs are
 used as the bar to beat.
 
@@ -22,7 +22,7 @@ used as the bar to beat.
 | Hardware divide | not headline | 16/16 quotient + remainder unit |
 | Barrel shifter | not headline | SHL / SHR / SAR / ROL by 0 to 15 |
 | Interrupts | not headline | maskable IRQ + vector + IRET |
-| UART | not headline | MMIO-style IN/OUT ports, TX/RX/status |
+| UART | not headline | port IN/OUT, TX/RX/status |
 | Instruction cache | not headline | direct mapped, 256 lines, hit/miss stats |
 | Tests | 5,735 checks | exhaustive subcircuit tests, target over 100,000 checks |
 
@@ -48,14 +48,14 @@ used as the bar to beat.
 5. CPU: 8 registers, PC, SP, flags, stack, call/return, interrupts, UART,
    timer port, instruction cache with stats, execution trace and VCD export.
 6. Assembler: labels, comments, hex immediates, memory operands.
-7. Fault injection: stuck at output bit coverage over test vectors.
+7. Fault injection: gate level stuck-at coverage in EDA workbench. The older output bit sample in test16.js is not gate level coverage.
 8. UI panel in index.html: assemble, run, step, registers, UART output, specs.
 9. README update with measured numbers only.
 
 ## Remaining after this pass
 
-- Push to TapeGit and sync GitHub (needs Apurbo approval, small gas).
+- Push audit fixes to TapeGit and sync GitHub (needs Apurbo approval, small gas).
 - Latch level register file and RAM from NAND/LATCH primitives.
 - Pipelined variant with hazard handling.
 - Formal equivalence proof against a reference model.
-- Day 11 post and video.
+- Post with big detailed caption. Day count and video choice need Apurbo confirmation.
