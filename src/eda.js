@@ -1,0 +1,239 @@
+// Ryuu EDA workbench — original logic simulator, waveform, schematic,
+// netlist/VCD export, timing and gate-level fault tools for Ryuu16.
+// No third-party code. Works in browser (window.RyuuEDA) and Node.
+(function (global) {
+  "use strict";
+  const R = (typeof module !== "undefined" && module.exports)
+    ? require("./ryuu16.js") : global.Ryuu16;
+  if (!R) throw new Error("Ryuu16 must load before RyuuEDA");
+
+  const SCHEMATIC_UNITS = ["fullAdder", "ripple8", "cla8", "multiplier4", "alu4"];
+
+  function buildSchematic(unit) {
+    R.resetStats(true);
+    let inputs = [], outputs = [];
+    const namedBits = (name, width, val) => {
+      const bs = R.bits(val || 0, width);
+      bs.forEach((s, i) => inputs.push({ name: name + i, id: s.id }));
+      return bs;
+    };
+    const namedOut = (name, bs) => bs.forEach((s, i) => outputs.push({ name: name + i, id: s.id }));
+    if (unit === "fullAdder") {
+      const a = namedBits("a", 1, 1)[0], b = namedBits("b", 1, 0)[0], c = namedBits("cin", 1, 1)[0];
+      const r = R.fullAdder(a, b, c);
+      outputs = [{ name: "sum", id: r.sum.id }, { name: "carry", id: r.carry.id }];
+    } else if (unit === "ripple8" || unit === "cla8") {
+      const A = namedBits("a", 8, 0x5a), B = namedBits("b", 8, 0xa5);
+      const cin = namedBits("cin", 1, 0)[0];
+      const r = unit === "ripple8" ? R.rippleAdder(A, B, cin) : R.claAdder(A, B, cin);
+      namedOut("sum", r.sum); outputs.push({ name: "carry", id: r.carry.id });
+    } else if (unit === "multiplier4") {
+      const A = namedBits("a", 4, 9), B = namedBits("b", 4, 7);
+      namedOut("prod", R.multiplier(A, B));
+    } else if (unit === "alu4") {
+      const A = namedBits("a", 4, 9), B = namedBits("b", 4, 7), op = namedBits("op", 4, 0);
+      const r = R.alu(A, B, op);
+      namedOut("out", r.out);
+      outputs.push({ name: "carry", id: r.carry.id }, { name: "zero", id: r.zero.id });
+    } else throw new Error("unknown schematic unit " + unit);
+    const gates = R.stats().netlist;
+    R.resetStats(false);
+    const maxDepth = gates.reduce((m, g) => Math.max(m, g.depth), 0);
+    return { unit, gates, inputs, outputs, gateCount: gates.length, maxDepth };
+  }
+
+  // Evaluate a recorded NAND netlist. inputValues: {signalId: 0|1}.
+  // stuck: optional {gateId, value} forcing that gate output.
+  function evalNetlist(schematic, inputValues, stuck) {
+    const v = new Map();
+    for (const inp of schematic.inputs) v.set(inp.id, inputValues[inp.id] ? 1 : 0);
+    for (const g of schematic.gates) {
+      let out = (v.get(g.in[0]) & v.get(g.in[1])) ? 0 : 1;
+      if (stuck && stuck.gateId === g.id) out = stuck.value;
+      v.set(g.id, out);
+    }
+    const out = {};
+    for (const o of schematic.outputs) out[o.name] = v.get(o.id) || 0;
+    return out;
+  }
+
+  function inputValuesFor(schematic, a, b, extra) {
+    const vals = {};
+    for (const inp of schematic.inputs) {
+      const m = inp.name.match(/^([a-z]+)(\d+)$/);
+      const base = m ? m[1] : inp.name, idx = m ? +m[2] : 0;
+      if (base === "a") vals[inp.id] = (a >> idx) & 1;
+      else if (base === "b") vals[inp.id] = (b >> idx) & 1;
+      else if (base === "op") vals[inp.id] = ((extra || 0) >> idx) & 1;
+      else vals[inp.id] = extra ? 1 : 0; // cin
+    }
+    return vals;
+  }
+
+  // Deterministic vector set, seeded LCG so reports are reproducible.
+  function makeVectors(count, width, seed) {
+    let s = seed || 0x2545f491;
+    const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s; };
+    const mask = (1 << width) - 1, out = [[0, 0], [mask, mask], [mask, 1], [1, mask]];
+    while (out.length < count) out.push([rnd() & mask, rnd() & mask]);
+    return out.slice(0, count);
+  }
+
+  // True gate-level stuck-at fault simulation on the recorded netlist.
+  function gateFaultCoverage(unit, vectorCount) {
+    const sch = buildSchematic(unit);
+    const width = unit === "fullAdder" ? 1 : (unit === "ripple8" || unit === "cla8") ? 8 : 4;
+    const vectors = makeVectors(vectorCount || 48, width);
+    const good = vectors.map(([a, b]) =>
+      JSON.stringify(evalNetlist(sch, inputValuesFor(sch, a, b, 0))));
+    let detected = 0;
+    const undetected = [];
+    for (const g of sch.gates) {
+      for (const stuckVal of [0, 1]) {
+        let hit = false;
+        for (let i = 0; i < vectors.length && !hit; i++) {
+          const faulty = JSON.stringify(evalNetlist(
+            sch, inputValuesFor(sch, vectors[i][0], vectors[i][1], 0),
+            { gateId: g.id, value: stuckVal }));
+          if (faulty !== good[i]) hit = true;
+        }
+        if (hit) detected++; else undetected.push(g.id + ":sa" + stuckVal);
+      }
+    }
+    const total = sch.gates.length * 2;
+    return { unit, gates: sch.gates.length, vectors: vectors.length,
+      detected, total, percent: +(100 * detected / total).toFixed(2),
+      undetectedSample: undetected.slice(0, 10) };
+  }
+
+  function timingReport(gateDelayNs, clockMHz) {
+    const delay = gateDelayNs || 0.1; // assumed per-NAND delay, stated openly
+    const periodNs = clockMHz ? 1000 / clockMHz : null;
+    const units = R.unitStats();
+    const rows = Object.keys(units).filter(k => typeof units[k] === "object").map(name => {
+      const u = units[name];
+      const critNs = +(u.depth * delay).toFixed(3);
+      return { unit: name, gates: u.gates, depth: u.depth, criticalPathNs: critNs,
+        fmaxMHz: +(1000 / critNs).toFixed(1),
+        slackNs: periodNs === null ? null : +(periodNs - critNs).toFixed(3) };
+    });
+    return { assumedGateDelayNs: delay, clockMHz: clockMHz || null, rows };
+  }
+
+  function netlistJSON(sch) {
+    return JSON.stringify({ unit: sch.unit, gateCount: sch.gateCount,
+      maxDepth: sch.maxDepth, inputs: sch.inputs, outputs: sch.outputs,
+      gates: sch.gates }, null, 2);
+  }
+  function netlistVerilog(sch) {
+    const ins = sch.inputs.map(i => "in_" + i.name).join(", ");
+    const outs = sch.outputs.map(o => "out_" + o.name).join(", ");
+    let s = "// Ryuu16 " + sch.unit + " gate netlist, " + sch.gateCount + " NAND gates\n";
+    s += "module ryuu_" + sch.unit + "(" + ins + ", " + outs + ");\n";
+    s += "  input " + ins + ";\n  output " + outs + ";\n";
+    const nameOf = new Map();
+    sch.inputs.forEach(i => nameOf.set(i.id, "in_" + i.name));
+    sch.gates.forEach(g => nameOf.set(g.id, "n" + g.id));
+    s += "  wire " + sch.gates.map(g => "n" + g.id).join(", ") + ";\n";
+    for (const g of sch.gates)
+      s += "  assign n" + g.id + " = ~(" + nameOf.get(g.in[0]) + " & " + nameOf.get(g.in[1]) + ");\n";
+    for (const o of sch.outputs) s += "  assign out_" + o.name + " = " + nameOf.get(o.id) + ";\n";
+    return s + "endmodule\n";
+  }
+  function netlistBLIF(sch) {
+    const nameOf = new Map();
+    sch.inputs.forEach(i => nameOf.set(i.id, "in_" + i.name));
+    sch.gates.forEach(g => nameOf.set(g.id, "n" + g.id));
+    let s = ".model ryuu_" + sch.unit + "\n";
+    s += ".inputs " + sch.inputs.map(i => "in_" + i.name).join(" ") + "\n";
+    s += ".outputs " + sch.outputs.map(o => "out_" + o.name).join(" ") + "\n";
+    for (const g of sch.gates) {
+      s += ".names " + nameOf.get(g.in[0]) + " " + nameOf.get(g.in[1]) + " n" + g.id + "\n00 1\n01 1\n10 1\n";
+    }
+    for (const o of sch.outputs)
+      s += ".names " + nameOf.get(o.id) + " out_" + o.name + "\n1 1\n";
+    return s + ".end\n";
+  }
+  function exportNetlist(unit, format) {
+    const sch = buildSchematic(unit);
+    if (format === "verilog") return netlistVerilog(sch);
+    if (format === "blif") return netlistBLIF(sch);
+    return netlistJSON(sch);
+  }
+
+  // Rich VCD from a CPU trace: pc, rd value, flags.
+  function vcdFromTrace(trace) {
+    let s = "$timescale 1ns $end\n$scope module ryuu16 $end\n" +
+      "$var wire 16 ! pc $end\n$var wire 16 \" rd_value $end\n" +
+      "$var wire 1 # z $end\n$var wire 1 $ n $end\n$var wire 1 % c $end\n$var wire 1 & v $end\n" +
+      "$upscope $end\n$enddefinitions $end\n$dumpvars\nb0 !\nb0 \"\n0#\n0$\n0%\n0&\n$end\n";
+    for (const t of trace) {
+      s += "#" + t.cycle + "\nb" + (t.pc || 0).toString(2) + " !\n" +
+        "b" + (t.value || 0).toString(2) + " \"\n" +
+        (t.Z || 0) + "#\n" + (t.N || 0) + "$\n" + (t.C || 0) + "%\n" + (t.V || 0) + "&\n";
+    }
+    return s;
+  }
+
+  // Waveform series for canvas rendering.
+  function waveformSeries(trace) {
+    return [
+      { name: "pc", width: 16, values: trace.map(t => t.pc || 0) },
+      { name: "rd", width: 16, values: trace.map(t => t.value || 0) },
+      { name: "Z", width: 1, values: trace.map(t => t.Z || 0) },
+      { name: "N", width: 1, values: trace.map(t => t.N || 0) },
+      { name: "C", width: 1, values: trace.map(t => t.C || 0) },
+      { name: "V", width: 1, values: trace.map(t => t.V || 0) }
+    ];
+  }
+
+  // Logic simulator: evaluate one unit, or sweep vectors.
+  function simulate(unit, a, b, op) {
+    R.resetStats(false);
+    let result, extra = {};
+    if (unit === "alu16" || unit === "alu4" || unit === "alu8") {
+      const width = unit === "alu16" ? 16 : unit === "alu8" ? 8 : 4;
+      const r = R.aluEval(a, b, op || "ADD", width);
+      result = r.result; extra = r;
+    } else if (unit === "ripple16" || unit === "cla16" || unit === "ripple8" || unit === "cla8") {
+      const width = unit.endsWith("16") ? 16 : 8;
+      const fn = unit.startsWith("cla") ? R.claAdder : R.rippleAdder;
+      const r = fn(R.bits(a, width), R.bits(b, width), R.bits(0, 1)[0]);
+      result = R.value(r.sum); extra = { carry: r.carry.v, depth: R.depthOf(r.sum) };
+    } else if (unit === "mul16") {
+      const r = R.multiplier(R.bits(a, 16), R.bits(b, 16));
+      result = R.value(r); extra = { depth: R.depthOf(r) };
+    } else if (unit === "div16") {
+      const r = R.divider(R.bits(a, 16), R.bits(b, 16));
+      result = R.value(r.quotient);
+      extra = { remainder: R.value(r.remainder), depth: R.depthOf(r.quotient) };
+    } else throw new Error("unknown simulate unit " + unit);
+    return Object.assign({ unit, a, b, op: op || null, result,
+      gates: R.stats().gates }, extra);
+  }
+  function simulateSweep(unit, op, count) {
+    const width = unit.endsWith("4") ? 4 : unit.endsWith("8") ? 8 : 16;
+    return makeVectors(count || 16, width).map(([a, b]) => simulate(unit, a, b, op));
+  }
+
+  // Schematic layout: x by logic depth, y by order within depth.
+  function schematicLayout(sch) {
+    const byDepth = new Map();
+    for (const g of sch.gates) {
+      if (!byDepth.has(g.depth)) byDepth.set(g.depth, []);
+      byDepth.get(g.depth).push(g);
+    }
+    const nodes = [];
+    for (const [depth, gs] of byDepth)
+      gs.forEach((g, i) => nodes.push({ id: g.id, depth, row: i, rows: gs.length, inputs: g.in }));
+    return { nodes, maxDepth: sch.maxDepth,
+      maxRows: Math.max.apply(null, Array.from(byDepth.values()).map(g => g.length)) };
+  }
+
+  const api = { SCHEMATIC_UNITS, buildSchematic, evalNetlist, inputValuesFor,
+    makeVectors, gateFaultCoverage, timingReport, exportNetlist,
+    netlistJSON, netlistVerilog, netlistBLIF, vcdFromTrace, waveformSeries,
+    simulate, simulateSweep, schematicLayout };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  global.RyuuEDA = api;
+})(typeof window !== "undefined" ? window : globalThis);
