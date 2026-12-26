@@ -50,6 +50,8 @@
     for (const inp of schematic.inputs) v.set(inp.id, inputValues[inp.id] ? 1 : 0);
     for (const c of (schematic.consts || [])) v.set(c.id, c.value);
     for (const g of schematic.gates) {
+      if (!v.has(g.in[0]) || !v.has(g.in[1]))
+        throw new Error("netlist gate " + g.id + " has an undefined input wire");
       let out = (v.get(g.in[0]) & v.get(g.in[1])) ? 0 : 1;
       if (stuck && stuck.gateId === g.id) out = stuck.value;
       v.set(g.id, out);
@@ -86,8 +88,10 @@
     const sch = buildSchematic(unit);
     const width = unit === "fullAdder" ? 1 : (unit === "ripple8" || unit === "cla8") ? 8 : 4;
     const vectors = makeVectors(vectorCount || 48, width);
+    // alu4: cycle all 16 opcodes. Adders: alternate carry-in.
+    const extraFor = (i) => unit === "alu4" ? (i % 16) : (i & 1);
     const good = vectors.map(([a, b], i) =>
-      JSON.stringify(evalNetlist(sch, inputValuesFor(sch, a, b, i & 1))));
+      JSON.stringify(evalNetlist(sch, inputValuesFor(sch, a, b, extraFor(i)))));
     let detected = 0;
     const undetected = [];
     for (const g of sch.gates) {
@@ -95,7 +99,7 @@
         let hit = false;
         for (let i = 0; i < vectors.length && !hit; i++) {
           const faulty = JSON.stringify(evalNetlist(
-            sch, inputValuesFor(sch, vectors[i][0], vectors[i][1], i & 1),
+            sch, inputValuesFor(sch, vectors[i][0], vectors[i][1], extraFor(i)),
             { gateId: g.id, value: stuckVal }));
           if (faulty !== good[i]) hit = true;
         }
@@ -109,7 +113,10 @@
   }
 
   function timingReport(gateDelayNs, clockMHz) {
-    const delay = gateDelayNs || 0.1; // assumed per-NAND delay, stated openly
+    const delay = gateDelayNs === undefined ? 0.1 : gateDelayNs;
+    if (!(delay > 0) || !Number.isFinite(delay)) throw new Error("gate delay must be positive");
+    if (clockMHz !== undefined && clockMHz !== null && !(clockMHz > 0))
+      throw new Error("clock MHz must be positive");
     const periodNs = clockMHz ? 1000 / clockMHz : null;
     const units = R.unitStats();
     const rows = Object.keys(units).filter(k => typeof units[k] === "object").map(name => {
@@ -175,8 +182,8 @@
       "$var wire 1 # z $end\n$var wire 1 $ n $end\n$var wire 1 % c $end\n$var wire 1 & v $end\n" +
       "$upscope $end\n$enddefinitions $end\n$dumpvars\nb0 !\nb0 \"\n0#\n0$\n0%\n0&\n$end\n";
     for (const t of trace) {
-      s += "#" + t.cycle + "\nb" + (t.pc || 0).toString(2) + " !\n" +
-        "b" + (t.value || 0).toString(2) + " \"\n" +
+      s += "#" + t.cycle + "\nb" + (t.pc || 0).toString(2).padStart(16, "0") + " !\n" +
+        "b" + (t.value || 0).toString(2).padStart(16, "0") + " \"\n" +
         (t.Z || 0) + "#\n" + (t.N || 0) + "$\n" + (t.C || 0) + "%\n" + (t.V || 0) + "&\n";
     }
     return s;
@@ -196,6 +203,10 @@
 
   // Logic simulator: evaluate one unit, or sweep vectors.
   function simulate(unit, a, b, op) {
+    if (!Number.isInteger(a) || !Number.isInteger(b)) throw new Error("inputs must be integers");
+    const inWidth = unit.endsWith("4") ? 4 : unit.endsWith("8") ? 8 : 16;
+    const mask = (1 << inWidth) - 1;
+    a &= mask; b &= mask; // inputs are width sized, echoed masked
     R.resetStats(false);
     let result, extra = {};
     if (unit === "alu16" || unit === "alu4" || unit === "alu8") {
@@ -206,14 +217,14 @@
       const width = unit.endsWith("16") ? 16 : 8;
       const fn = unit.startsWith("cla") ? R.claAdder : R.rippleAdder;
       const r = fn(R.bits(a, width), R.bits(b, width), R.bits(0, 1)[0]);
-      result = R.value(r.sum); extra = { carry: r.carry.v, depth: R.depthOf(r.sum) };
+      result = R.value(r.sum); extra = { carry: r.carry.v, depth: Math.max(R.depthOf(r.sum), r.carry.d) };
     } else if (unit === "mul16") {
       const r = R.multiplier(R.bits(a, 16), R.bits(b, 16));
       result = R.value(r); extra = { depth: R.depthOf(r) };
     } else if (unit === "div16") {
       const r = R.divider(R.bits(a, 16), R.bits(b, 16));
       result = R.value(r.quotient);
-      extra = { remainder: R.value(r.remainder), depth: R.depthOf(r.quotient) };
+      extra = { remainder: R.value(r.remainder), depth: Math.max(R.depthOf(r.quotient), R.depthOf(r.remainder)) };
     } else throw new Error("unknown simulate unit " + unit);
     return Object.assign({ unit, a, b, op: op || null, result,
       gates: R.stats().gates }, extra);
@@ -234,7 +245,7 @@
     for (const [depth, gs] of byDepth)
       gs.forEach((g, i) => nodes.push({ id: g.id, depth, row: i, rows: gs.length, inputs: g.in }));
     return { nodes, maxDepth: sch.maxDepth,
-      maxRows: Math.max.apply(null, Array.from(byDepth.values()).map(g => g.length)) };
+      maxRows: byDepth.size ? Math.max.apply(null, Array.from(byDepth.values()).map(g => g.length)) : 0 };
   }
 
   const api = { SCHEMATIC_UNITS, buildSchematic, evalNetlist, inputValuesFor,
