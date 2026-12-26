@@ -35,6 +35,19 @@ exhaustive 8-bit multiplier (all 65,536 products).
 | Instruction cache | direct mapped, 256 lines, hit and miss counters |
 | Extras | assembler with labels, execution trace, VCD export, netlist export, stuck-at fault coverage |
 
+## Ryuu EDA Workbench
+
+Original workbench in `src/eda.js`, tested by `node test_eda.js`:
+
+- Logic simulator for ALU, ripple and CLA adders, multiplier and divider, plus 16 vector sweeps
+- Live waveform viewer canvas for PC, destination register value and Z N C V flags, updated on run and step
+- Gate level schematic canvas drawn from the recorded NAND netlist, laid out by logic depth, for full adder, ripple8, cla8, multiplier4 and alu4
+- Assembler editor with run, step, reset, hex listing with opcode names, labels and RAM peek
+- Netlist export in Verilog, BLIF and JSON. The cla8 Verilog export contains one assign per recorded NAND gate
+- VCD export with PC, register value and all four flags
+- Timing depth report with gates, depth, critical path, fmax and slack at a stated assumed NAND delay
+- True gate level stuck-at fault simulation on the recorded netlist, not output bit flipping. Measured with 48 vectors: fullAdder 16/20 = 80 percent, multiplier4 416/544 = 76.47 percent, cla8 616/856 = 71.96 percent. Undetected faults are mostly redundant gates tied to constants, stated openly
+
 Honest scope: the combinational datapath units are NAND networks with gate
 count and depth measured from the constructed gates. Registers, RAM, ROM and
 cache storage are behavioural simulator models, not NAND latch circuits yet.
@@ -50,6 +63,7 @@ Run the logic tests with Node:
 ```bash
 node test.js
 node test16.js
+node test_eda.js
 ```
 
 ## Why
