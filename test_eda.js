@@ -127,6 +127,33 @@ ok(E.simulateSweep("alu8", "ADD", 32).every(r => r.result === ((r.a + r.b) & 0xf
   ok(f.total > 0 && f.percent > 0, "alu4 fault coverage runs all opcodes");
   console.log("alu4 fault coverage", f.detected + "/" + f.total, f.percent + "%");
 }
+// Fresh audit 2026-12-27 regressions.
+{
+  let threw = 0;
+  try { E.exportNetlist("cla8", "bogus"); } catch (e) { threw = 1; }
+  eq(threw, 1, "unknown netlist format rejected");
+  threw = 0;
+  try { E.timingReport(0.1, Infinity); } catch (e) { threw = 1; }
+  eq(threw, 1, "infinite clock rejected");
+  threw = 0;
+  try { E.timingReport(0.1, "100"); } catch (e) { threw = 1; }
+  eq(threw, 1, "string clock rejected");
+  threw = 0;
+  try { E.evalNetlist({inputs:[],consts:[],gates:[],outputs:[{name:"x",id:99}]}, {}); } catch (e) { threw = 1; }
+  eq(threw, 1, "undefined output wire rejected");
+  threw = 0;
+  const sch2 = E.buildSchematic("fullAdder");
+  try { E.evalNetlist(sch2, E.inputValuesFor(sch2, 1, 1, 0), {gateId: sch2.gates[0].id, value: 5}); } catch (e) { threw = 1; }
+  eq(threw, 1, "bad stuck value rejected");
+  threw = 0;
+  try { E.makeVectors(-1, 8); } catch (e) { threw = 1; }
+  eq(threw, 1, "negative vector count rejected");
+  eq(E.simulateSweep("alu8", "ADD", 0).length, 0, "sweep count 0 is empty");
+  threw = 0;
+  try { E.simulate("bogus", 1, 1); } catch (e) { threw = 1; }
+  eq(threw, 1, "unknown simulate unit rejected");
+  ok(!E.vcdFromTrace([{cycle:1,pc:-1,value:-2,Z:2,N:0,C:0,V:0}]).includes("-"), "vcd values masked");
+}
 console.log("TOTAL: " + checks + " checks, " + failures + " failures");
 console.log(failures ? "FAIL" : "ALL PASS");
 process.exit(failures ? 1 : 0);

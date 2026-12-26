@@ -1,13 +1,13 @@
 # Ryuu Circuit Lab — Plan to exceed TapeForge v2.0
 
-Date: 2026-12-26. Status: Ryuu16, EDA workbench and the first audit fixes were pushed to TapeGit and synced to GitHub on 2026-12-26 with Apurbo approval. A second full end-to-end audit pass (EXT ops, far branches, IRQ queue and mask, UART status, stack bounds, assembler errors) is local only until Apurbo approves the next push. No gas was spent on the local pass.
+Date: 2026-12-26, updated 2026-12-27. Status: Ryuu16, EDA workbench, the first audit fixes and the second full end-to-end audit pass (EXT ops, far branches, IRQ queue and mask, UART status, stack bounds, assembler errors) were pushed to TapeGit and synced to GitHub on 2026-12-26 with Apurbo approval. A fresh audit on 2026-12-27 fixed run(0), negative binary numbers, IRQ reset and overflow state, large UART text, EDA input validation and stale day and count text. That pass is local only until Apurbo approves the next push. No gas was spent on the local pass.
 Provenance: Circuit 36, Genesis CPU X #101, X Layer, tape://36.2.101.tape. The 0.08 OKB container fee was paid once on 2026-12-25 and must never be paid again for this circuit.
 Original design. No TapeForge code copied; only its published headline specs are
 used as the bar to beat.
 
 ## The bar (verified 2026-12-26 by running its public test suite)
 
-- Pure NAND 8-bit CPU, dual ALU (ripple 913 NAND / depth 50, CLA 955 / depth 46)
+- Claimed pure NAND 8-bit CPU, dual ALU (ripple 913 NAND / depth 50, CLA 955 / depth 46)
 - 16 opcodes, 256-byte RAM and ROM, assembler, waveform, netlist, timing, fault
 - 5,735 checks passing
 
@@ -55,7 +55,7 @@ used as the bar to beat.
 
 ## Remaining after this pass
 
-- Push the second audit pass to TapeGit and sync GitHub (needs Apurbo approval, small gas).
+- Push the 2026-12-27 fresh audit pass to TapeGit and sync GitHub (needs Apurbo approval, small gas).
 - Latch level register file and RAM from NAND/LATCH primitives.
 - Pipelined variant with hazard handling.
 - Formal equivalence proof against a reference model.

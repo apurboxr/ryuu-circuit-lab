@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ryuu Circuit Lab — Half & Full Adder from NAND</title>
+<title>Ryuu Circuit Lab — NAND Adders, Ryuu16 and EDA Workbench</title>
 <style>
   body { font-family: system-ui, sans-serif; background:#0b1020; color:#e8ecf8; margin:0; padding:24px; }
   h1 { font-size:1.6rem; } .sub { color:#9aa7c7; }
@@ -57,7 +57,7 @@
 
 <div class="card" style="max-width:760px">
   <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
-  <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,547 checks pass in test16.js.</p>
+  <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,562 checks pass in test16.js.</p>
   <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
 LDI r2, 1
 LDI r3, 10
@@ -138,7 +138,7 @@ HALT</textarea>
   <canvas class="view" id="eda-sch" width="920" height="420"></canvas>
 </div>
 
-<p class="sub">Day 10/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
+<p class="sub">Day 11/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
 
 <script src="circuits.js"></script>
 <script src="src/ryuu16.js"></script>
@@ -200,7 +200,7 @@ HALT</textarea>
 </script>
 <script>
   const $ = (id) => document.getElementById(id);
-  const parseVal = (s) => { const v = Number(s.trim()); if (!Number.isInteger(v)) throw new Error("bad integer " + s); return v; };
+  const parseVal = (s) => { if (!s.trim()) throw new Error("empty integer"); const v = Number(s.trim()); if (!Number.isInteger(v)) throw new Error("bad integer " + s); return v; };
   const opSel = $("eda-op");
   Ryuu16.ALU_OPS.forEach(op => { const o = document.createElement("option"); o.textContent = op; opSel.appendChild(o); });
   function download(name, text) {
@@ -219,9 +219,14 @@ HALT</textarea>
   } catch(e) { $("eda-sim-out").textContent = "Error: " + e.message; } };
   $("eda-list").onclick = () => { try {
     const asm = Ryuu16.assemble($("r16-src").value);
+    let prevExt = false;
     $("eda-list-out").textContent =
-      asm.words.map(({addr,word:w}) => addr.toString().padStart(4,"0") + "  0x" + w.toString(16).padStart(4,"0") +
-        "  " + (Ryuu16.OPCODES[w >> 11] || "?")).join("\n") +
+      asm.words.map(({addr,word:w}) => {
+        const isExt = (w >> 11) === 0 && w !== 0;
+        const name = prevExt ? "EXT operand" : isExt ? "EXT" : (Ryuu16.OPCODES[w >> 11] || "?");
+        prevExt = isExt && !prevExt;
+        return addr.toString().padStart(4,"0") + "  0x" + w.toString(16).padStart(4,"0") + "  " + name;
+      }).join("\n") +
       "\nlabels " + JSON.stringify(asm.labels);
   } catch(e) { $("eda-list-out").textContent = "Error: " + e.message; } };
   $("eda-reset").onclick = () => { r16cpu = null; $("eda-list-out").textContent = "CPU reset. Step or run again."; window.edaDrawWave([]); };
@@ -229,28 +234,28 @@ HALT</textarea>
     if (!r16cpu) r16load();
     const addr = parseVal($("eda-addr").value) & 0xffff;
     let lines = [];
-    for (let i = 0; i < 16; i++) lines.push((addr+i) + ": " + r16cpu.ram[(addr+i)&0xffff]);
+    for (let i = 0; i < 16; i++) lines.push(((addr+i)&0xffff) + ": " + r16cpu.ram[(addr+i)&0xffff]);
     $("eda-list-out").textContent = lines.join("\n");
   } catch(e) { $("eda-list-out").textContent = "Error: " + e.message; } };
-  $("eda-net-dl").onclick = () => {
+  $("eda-net-dl").onclick = () => { try {
     const unit = $("eda-net-unit").value, fmt = $("eda-net-fmt").value;
     const ext = fmt === "verilog" ? "v" : fmt;
     const text = RyuuEDA.exportNetlist(unit, fmt);
     download("ryuu_" + unit + "." + ext, text);
     $("eda-export-out").textContent = unit + " " + fmt + " netlist, " + text.length + " bytes downloaded.";
-  };
-  $("eda-vcd-dl").onclick = () => {
+  } catch(e) { $("eda-export-out").textContent = "Error: " + e.message; } };
+  $("eda-vcd-dl").onclick = () => { try {
     if (!r16cpu || !r16cpu.trace.length) { r16load(); r16cpu.run(100000); r16show(); }
     download("ryuu16.vcd", RyuuEDA.vcdFromTrace(r16cpu.trace));
     $("eda-export-out").textContent = "VCD downloaded, " + r16cpu.trace.length + " cycles.";
-  };
-  $("eda-timing").onclick = () => {
+  } catch(e) { $("eda-export-out").textContent = "Error: " + e.message; } };
+  $("eda-timing").onclick = () => { try {
     const t = RyuuEDA.timingReport(parseFloat($("eda-delay").value), parseFloat($("eda-clock").value));
     $("eda-report-out").textContent =
       "Assumed NAND delay " + t.assumedGateDelayNs + " ns, clock " + t.clockMHz + " MHz\n" +
       t.rows.map(r => r.unit + ": gates " + r.gates + ", depth " + r.depth +
         ", crit " + r.criticalPathNs + " ns, fmax " + r.fmaxMHz + " MHz, slack " + r.slackNs + " ns").join("\n");
-  };
+  } catch(e) { $("eda-report-out").textContent = "Error: " + e.message; } };
   $("eda-fault").onclick = () => {
     $("eda-report-out").textContent = "Running gate level stuck at simulation...";
     setTimeout(() => {
@@ -273,7 +278,7 @@ HALT</textarea>
       ctx.fillStyle = "#9aa7c7"; ctx.fillText(s.name, 8, y + 18);
       ctx.strokeStyle = "#26315c"; ctx.beginPath(); ctx.moveTo(left, y + 24); ctx.lineTo(left + w, y + 24); ctx.stroke();
       if (!s.values.length) return;
-      const max = s.width === 1 ? 1 : Math.max(1, Math.max.apply(null, s.values));
+      const max = s.width === 1 ? 1 : Math.max(1, s.values.reduce((m, v) => Math.max(m, v), 0));
       const stepX = w / Math.max(1, s.values.length);
       ctx.strokeStyle = ri < 2 ? "#f5b301" : "#4ade80"; ctx.lineWidth = 2; ctx.beginPath();
       s.values.forEach((v, i) => {

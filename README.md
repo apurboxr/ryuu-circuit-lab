@@ -7,13 +7,13 @@ A tiny open-source circuit playground for learning how digital circuits work, bu
 - Interactive **half adder**, **full adder** and **4 bit adder** built from basic logic gates
 - A **NAND gate** explorer, NAND is one of TapeOut's two primitives (with LATCH), the combinational datapath units are NAND networks, while registers, RAM, ROM and cache storage are behavioural simulator models, stated openly below
 - Live truth tables that update as you flip the inputs
-- A "break it" challenge: try every input combination and verify the outputs yourself
+- Flip the inputs and verify the outputs yourself against the truth table
 - **Ryuu16**, an original 16-bit CPU whose combinational datapath is constructed only from NAND gates, with an assembler and simulator in the page
 
 ## Ryuu16 measured specs
 
-All numbers below are measured by `node test16.js` on 2026-12-26:
-**346,547 checks, 0 failures**, including exhaustive 8-bit ripple and CLA
+All numbers below are measured by `node test16.js` on 2026-12-27:
+**346,562 checks, 0 failures**, including exhaustive 8-bit ripple and CLA
 adders (all 65,536 input pairs each), exhaustive 16-bit INC and NOT (all
 65,536 values each), exhaustive 4-bit ALU over all 16 operations, and an
 exhaustive 8-bit multiplier (all 65,536 products).
@@ -35,11 +35,11 @@ exhaustive 8-bit multiplier (all 65,536 products).
 | Instruction cache | direct mapped, 256 lines, hit and miss counters |
 | Extras | assembler with labels, hex/binary numbers, label LDI/LUI, far branches, execution trace capped at 100,000 entries, VCD export, netlist export, gate level stuck-at fault coverage in EDA workbench |
 | Stack | 256 words at 0xfe00 to 0xff00, overflow and underflow are errors, not silent wrap |
-| Semantics notes | CPU MUL keeps the low 16 bits, shift amount is the low 4 bits, divide by zero gives quotient 0xffff and remainder = dividend |
+| Semantics notes | CPU MUL keeps the low 16 bits, shift amount is the low 4 bits, divide by zero gives quotient 0xffff and remainder = dividend. Carry and overflow flags are set by ADD, SUB and CMP only; other ALU ops clear them |
 
 ## Ryuu EDA Workbench
 
-Original workbench in `src/eda.js`, tested by `node test_eda.js` (**380 checks, 0 failures**):
+Original workbench in `src/eda.js`, tested by `node test_eda.js` (**389 checks, 0 failures**):
 
 - Logic simulator for ALU, ripple and CLA adders, multiplier and divider, plus 16 vector sweeps
 - Live waveform viewer canvas for PC, destination register value and Z N C V flags, updated on run and step
@@ -79,7 +79,7 @@ node test_eda.js
 
 TapeOut lets builders design real circuits on-chain and own them as Circuit NFTs (Proof of Design). This lab is my public learning ledger: one small circuit at a time, tested honestly, PASS or BROKEN.
 
-Day 10/1000 building with TapeOut.
+Day 11/1000 building with TapeOut.
 
 ## License
 

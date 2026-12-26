@@ -378,6 +378,46 @@ section("audit regressions", () => {
   check("LUI label high byte", cpu.regs[4], 0x100);
   check("shift amount is low 4 bits", R.aluEval(1, 16, "SHL").result, 1);
   check("div by zero quotient", R.aluEval(5, 0, "DIV").result, 65535);
+
+  // Fresh audit 2026-12-27 regressions.
+  cpu = new R.CPU();
+  cpu.loadProgram(R.assemble("loop: JMP loop").image, 0);
+  check("run(0) runs nothing", cpu.run(0), 0);
+  check("run(0) cycles stay 0", cpu.cycles, 0);
+  cpu = runProgram("LDI r1, -0b101\nLDI r2, -0x5\nHALT");
+  check("negative binary immediate", cpu.regs[1], 251);
+  check("negative hex immediate", cpu.regs[2], 251);
+  threw = 0;
+  try { R.assemble(".org -0b1\nHALT"); } catch (e) { threw = 1; }
+  check("negative binary .org rejected", threw, 1);
+  threw = 0;
+  try { R.assemble("IN r1, 5"); } catch (e) { threw = 1; }
+  check("undefined port rejected", threw, 1);
+  cpu = new R.CPU();
+  cpu.setIrqMask(0); cpu.irqVectorBase = 0x200;
+  cpu.loadProgram(R.assemble("HALT").image, 0);
+  check("reload resets IRQ mask", cpu.irqMask, 0xffff);
+  check("reload resets IRQ vector base", cpu.irqVectorBase, 0x100);
+  cpu = new R.CPU();
+  cpu.uartTx = new Array(200000).fill(65);
+  check("uartText large output", cpu.uartText().length, 200000);
+  cpu = runProgram("LDI r2, 5\nNOT r1, r2\nHALT");
+  check("EXT trace rd is destination", cpu.trace[1].rd, 1);
+  // IRQ delivery with no stack room must not consume the pending IRQ.
+  cpu = new R.CPU();
+  cpu.loadProgram(R.assemble("EI\nHALT").image, 0);
+  cpu.step(); cpu.sp = cpu.stackLimit + 1; cpu.raiseInterrupt(0);
+  threw = 0;
+  try { cpu.step(); } catch (e) { threw = 1; }
+  check("IRQ stack overflow throws", threw, 1);
+  check("IRQ stays pending after overflow", cpu.pendingIrqs.size, 1);
+  check("IRQ still enabled after overflow", cpu.interruptsEnabled ? 1 : 0, 1);
+  threw = 0;
+  try { R.rippleAdder(R.bits(1, 4), R.bits(1, 8)); } catch (e) { threw = 1; }
+  check("adder width mismatch rejected", threw, 1);
+  threw = 0;
+  try { R.barrelShift(R.bits(1, 4), R.bits(1, 2), "BOGUS"); } catch (e) { threw = 1; }
+  check("bad shift mode rejected", threw, 1);
 });
 
 console.log(`\nTOTAL: ${checks} checks, ${failures} failures`);
