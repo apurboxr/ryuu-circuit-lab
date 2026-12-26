@@ -37,9 +37,10 @@
       outputs.push({ name: "carry", id: r.carry.id }, { name: "zero", id: r.zero.id });
     } else throw new Error("unknown schematic unit " + unit);
     const gates = R.stats().netlist;
+    const consts = R.stats().consts;
     R.resetStats(false);
     const maxDepth = gates.reduce((m, g) => Math.max(m, g.depth), 0);
-    return { unit, gates, inputs, outputs, gateCount: gates.length, maxDepth };
+    return { unit, gates, consts, inputs, outputs, gateCount: gates.length, maxDepth };
   }
 
   // Evaluate a recorded NAND netlist. inputValues: {signalId: 0|1}.
@@ -47,6 +48,7 @@
   function evalNetlist(schematic, inputValues, stuck) {
     const v = new Map();
     for (const inp of schematic.inputs) v.set(inp.id, inputValues[inp.id] ? 1 : 0);
+    for (const c of (schematic.consts || [])) v.set(c.id, c.value);
     for (const g of schematic.gates) {
       let out = (v.get(g.in[0]) & v.get(g.in[1])) ? 0 : 1;
       if (stuck && stuck.gateId === g.id) out = stuck.value;
@@ -84,8 +86,8 @@
     const sch = buildSchematic(unit);
     const width = unit === "fullAdder" ? 1 : (unit === "ripple8" || unit === "cla8") ? 8 : 4;
     const vectors = makeVectors(vectorCount || 48, width);
-    const good = vectors.map(([a, b]) =>
-      JSON.stringify(evalNetlist(sch, inputValuesFor(sch, a, b, 0))));
+    const good = vectors.map(([a, b], i) =>
+      JSON.stringify(evalNetlist(sch, inputValuesFor(sch, a, b, i & 1))));
     let detected = 0;
     const undetected = [];
     for (const g of sch.gates) {
@@ -93,7 +95,7 @@
         let hit = false;
         for (let i = 0; i < vectors.length && !hit; i++) {
           const faulty = JSON.stringify(evalNetlist(
-            sch, inputValuesFor(sch, vectors[i][0], vectors[i][1], 0),
+            sch, inputValuesFor(sch, vectors[i][0], vectors[i][1], i & 1),
             { gateId: g.id, value: stuckVal }));
           if (faulty !== good[i]) hit = true;
         }
@@ -123,7 +125,7 @@
   function netlistJSON(sch) {
     return JSON.stringify({ unit: sch.unit, gateCount: sch.gateCount,
       maxDepth: sch.maxDepth, inputs: sch.inputs, outputs: sch.outputs,
-      gates: sch.gates }, null, 2);
+      consts: sch.consts || [], gates: sch.gates }, null, 2);
   }
   function netlistVerilog(sch) {
     const ins = sch.inputs.map(i => "in_" + i.name).join(", ");
@@ -134,7 +136,9 @@
     const nameOf = new Map();
     sch.inputs.forEach(i => nameOf.set(i.id, "in_" + i.name));
     sch.gates.forEach(g => nameOf.set(g.id, "n" + g.id));
-    s += "  wire " + sch.gates.map(g => "n" + g.id).join(", ") + ";\n";
+    (sch.consts || []).forEach(c => nameOf.set(c.id, "n" + c.id));
+    s += "  wire " + sch.gates.concat(sch.consts || []).map(g => "n" + g.id).join(", ") + ";\n";
+    for (const c of (sch.consts || [])) s += "  assign n" + c.id + " = 1'b" + c.value + ";\n";
     for (const g of sch.gates)
       s += "  assign n" + g.id + " = ~(" + nameOf.get(g.in[0]) + " & " + nameOf.get(g.in[1]) + ");\n";
     for (const o of sch.outputs) s += "  assign out_" + o.name + " = " + nameOf.get(o.id) + ";\n";
@@ -144,9 +148,12 @@
     const nameOf = new Map();
     sch.inputs.forEach(i => nameOf.set(i.id, "in_" + i.name));
     sch.gates.forEach(g => nameOf.set(g.id, "n" + g.id));
+    (sch.consts || []).forEach(c => nameOf.set(c.id, "n" + c.id));
     let s = ".model ryuu_" + sch.unit + "\n";
     s += ".inputs " + sch.inputs.map(i => "in_" + i.name).join(" ") + "\n";
     s += ".outputs " + sch.outputs.map(o => "out_" + o.name).join(" ") + "\n";
+    for (const c of (sch.consts || []))
+      s += ".names n" + c.id + "\n" + (c.value ? "1\n" : "");
     for (const g of sch.gates) {
       s += ".names " + nameOf.get(g.in[0]) + " " + nameOf.get(g.in[1]) + " n" + g.id + "\n00 1\n01 1\n10 1\n";
     }

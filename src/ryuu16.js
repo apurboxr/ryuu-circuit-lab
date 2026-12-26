@@ -9,19 +9,22 @@
   let gateCount = 0;
   let recording = false;
   let netlist = [];
+  let consts = [];
   let nextId = 1;
 
   function resetStats(record) {
     gateCount = 0;
     recording = !!record;
     netlist = [];
+    consts = [];
     nextId = 1;
   }
-  function stats() { return { gates: gateCount, netlist: recording ? netlist.slice() : null }; }
+  function stats() { return { gates: gateCount, netlist: recording ? netlist.slice() : null, consts: recording ? consts.slice() : [] }; }
 
   function sig(v, d) { return { v: v ? 1 : 0, d: d || 0, id: nextId++ }; }
-  const ZERO = () => sig(0, 0);
-  const ONE = () => sig(1, 0);
+  function constant(v) { const s = sig(v, 0); if (recording) consts.push({ id: s.id, value: v }); return s; }
+  const ZERO = () => constant(0);
+  const ONE = () => constant(1);
 
   function NAND(a, b) {
     gateCount++;
@@ -194,14 +197,13 @@
     const n = A.length;
     const add = rippleAdder(A, B, ZERO());
     const sub = subtractor(A, B);
-    const amount = B.slice(0, Math.ceil(Math.log2(n)) + (n === 16 ? 0 : 0));
     // for 16-bit, amount is B[3:0]; generic small widths use log2 bits
     const amtBits = [];
     const amtWidth = n === 16 ? 4 : Math.max(1, Math.round(Math.log2(n)));
     for (let i = 0; i < amtWidth; i++) amtBits.push(B[i]);
     const mul = multiplier(A, B).slice(0, n);
     const div = divider(A, B);
-    const one = bits(1, n);
+    const one = [ONE()]; while (one.length < n) one.push(ZERO());
     const results = [
       add.sum, sub.sum,
       A.map((a, i) => AND(a, B[i])),
@@ -257,7 +259,9 @@
     function measure(name, fn) {
       resetStats(false);
       const r = fn();
-      const bs = Array.isArray(r) ? r : (r.sum || r.out || r.quotient);
+      let bs = Array.isArray(r) ? r : (r.sum || r.out || r.quotient);
+      if (r.remainder) bs = bs.concat(r.remainder);
+      if (r.zero) bs = bs.concat([r.carry, r.zero, r.negative, r.overflow]);
       out[name] = { gates: gateCount, depth: depthOf(bs) };
     }
     measure("rippleAdder16", () => rippleAdder(bits(0x1234, 16), bits(0x5678, 16), ZERO()));
@@ -274,10 +278,13 @@
   }
   function exportNetlist() {
     resetStats(true);
-    const r = alu(bits(0, 16), bits(0, 16), bits(0, 4));
+    const A = bits(0, 16), B = bits(0, 16), op = bits(0, 4);
+    const r = alu(A, B, op);
     const gates = netlist.slice();
+    const cs = consts.slice();
     resetStats(false);
-    return { gates, outputs: r.out.map((s) => s.id), gateCount: gates.length };
+    return { gates, consts: cs, inputs: A.concat(B, op).map((s) => s.id),
+      outputs: r.out.map((s) => s.id), gateCount: gates.length };
   }
   // Stuck-at fault injection on ALU output bits.
   function faultCoverage(vectors) {
@@ -326,6 +333,7 @@
     }
     loadProgram(words, base) {
       base = base || 0;
+      this.cache = new Array(256).fill(null); // ROM changed: no stale fetch
       words.forEach((w, i) => { this.rom[base + i] = w & 0xffff; });
       this.pc = base;
     }
@@ -460,11 +468,14 @@
       if (!line) continue;
       const labelMatch = line.match(/^([A-Za-z_][A-Za-z0-9_]*):\s*(.*)$/);
       if (labelMatch) {
+        if (labelMatch[1] in labels) throw new Error("duplicate label " + labelMatch[1]);
         labels[labelMatch[1]] = addr;
         line = labelMatch[2].trim();
         if (!line) continue;
       }
-      if (/^\.org\s+/i.test(line)) { addr = parseNumber(line.split(/\s+/)[1]); continue; }
+      if (/^\.org\s+/i.test(line)) { addr = parseNumber(line.split(/\s+/)[1]);
+        if (addr === null || addr < 0 || addr > 65535) throw new Error(".org out of range");
+        continue; }
       items.push({ addr, line });
       addr++;
     }
@@ -507,8 +518,11 @@
         }
         if (target < 0 || target > 2047) throw new Error("jump target out of range " + target);
         word = op | target;
-      } else if (mn === "IN") word = op | (reg(args[0]) << 8) | (parseNumber(args[1]) & 31);
-      else if (mn === "OUT") word = op | (reg(args[1]) << 8) | (parseNumber(args[0]) & 31);
+      } else if (mn === "IN" || mn === "OUT") {
+        const port = parseNumber(mn === "IN" ? args[1] : args[0]);
+        if (port === null || port < 0 || port > 31) throw new Error("port out of range");
+        word = op | (reg(mn === "IN" ? args[0] : args[1]) << 8) | port;
+      }
       else throw new Error("unhandled " + mn);
       words.push({ addr: a, word: word & 0xffff });
     }
