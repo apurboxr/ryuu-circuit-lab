@@ -18,7 +18,7 @@
 </head>
 <body>
 <h1>⚡ Ryuu Circuit Lab</h1>
-<p class="sub">Half adder, full adder and 4 bit adder built only from NAND gates — TapeOut style. Flip the inputs, try to break it.</p>
+<p class="sub">Half adder, full adder, 4 bit adder and the Ryuu16 16-bit CPU datapath, built only from NAND gates — TapeOut style. Flip the inputs, try to break it.</p>
 
 <div class="card">
   <h2>Half Adder (5 NAND gates)</h2>
@@ -44,9 +44,34 @@
   <div class="out" id="fb-dec"></div>
 </div>
 
+
+<div class="card" style="max-width:760px">
+  <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
+  <p class="sub">32 opcodes, hardware multiply and divide, barrel shifter, interrupts, UART, instruction cache. 346,505 checks pass in test16.js.</p>
+  <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
+LDI r2, 1
+LDI r3, 10
+LDI r4, 0
+LDI r5, 1
+loop:
+ADD r6, r1, r2
+MOV r1, r2
+MOV r2, r6
+ADD r4, r4, r5
+CMP r4, r3
+JNZ loop
+HALT</textarea>
+  <div style="margin-top:10px">
+    <button class="bit" id="r16-run" style="width:auto;padding:0 18px;font-size:1rem">Assemble and run</button>
+    <button class="bit" id="r16-step" style="width:auto;padding:0 18px;font-size:1rem">Step</button>
+  </div>
+  <div class="out" id="r16-out" style="font-family:monospace;font-size:0.95rem;white-space:pre-wrap"></div>
+</div>
+
 <p class="sub">Day 10/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
 
 <script src="circuits.js"></script>
+<script src="src/ryuu16.js"></script>
 <script>
   const state = { "ha-a":0, "ha-b":0, "fa-a":0, "fa-b":0, "fa-c":0 };
   const fb = { a:[0,0,0,0], b:[0,0,0,0] };
@@ -81,6 +106,25 @@
   }
   for (const id in state) document.getElementById(id).onclick = () => { state[id] ^= 1; render(); };
   render();
+</script>
+
+<script>
+  let r16cpu = null;
+  function r16show() {
+    const c = r16cpu;
+    document.getElementById("r16-out").textContent =
+      "PC=" + c.pc + " cycles=" + c.cycles + " halted=" + c.halted +
+      "\nregs " + c.regs.map((v,i)=>"r"+i+"="+v).join(" ") +
+      "\nflags Z"+c.flags.Z+" N"+c.flags.N+" C"+c.flags.C+" V"+c.flags.V +
+      " cache hits=" + c.cacheHits + " misses=" + c.cacheMisses +
+      (c.uartTx.length ? "\nUART: " + c.uartText() : "");
+  }
+  function r16load() {
+    r16cpu = new Ryuu16.CPU();
+    r16cpu.loadProgram(Ryuu16.assemble(document.getElementById("r16-src").value).image, 0);
+  }
+  document.getElementById("r16-run").onclick = () => { try { r16load(); r16cpu.run(100000); r16show(); } catch(e) { document.getElementById("r16-out").textContent = "Error: " + e.message; } };
+  document.getElementById("r16-step").onclick = () => { try { if (!r16cpu || r16cpu.halted) r16load(); r16cpu.step(); r16show(); } catch(e) { document.getElementById("r16-out").textContent = "Error: " + e.message; } };
 </script>
 </body>
 </html>

@@ -1,0 +1,61 @@
+# Ryuu Circuit Lab — Plan to exceed TapeForge v2.0
+
+Date: 2026-12-26. Local work only. No TapeGit push, no GitHub push, no gas spent.
+Original design. No TapeForge code copied; only its published headline specs are
+used as the bar to beat.
+
+## The bar (verified 2026-12-26 by running its public test suite)
+
+- Pure NAND 8-bit CPU, dual ALU (ripple 913 NAND / depth 50, CLA 955 / depth 46)
+- 16 opcodes, 256-byte RAM and ROM, assembler, waveform, netlist, timing, fault
+- 5,735 checks passing
+
+## Ryuu target specs (every number below must be test backed before it is claimed)
+
+| Spec | TapeForge v2.0 | Ryuu target |
+|---|---|---|
+| Datapath width | 8 bit | 16 bit |
+| Opcodes | 16 | 32 |
+| RAM | 256 B | 65,536 x 16-bit words |
+| ROM | 256 B | 65,536 x 16-bit words |
+| Hardware multiply | in ALU | 16x16 to 32-bit unit |
+| Hardware divide | not headline | 16/16 quotient + remainder unit |
+| Barrel shifter | not headline | SHL / SHR / SAR / ROL by 0 to 15 |
+| Interrupts | not headline | maskable IRQ + vector + IRET |
+| UART | not headline | MMIO-style IN/OUT ports, TX/RX/status |
+| Instruction cache | not headline | direct mapped, 256 lines, hit/miss stats |
+| Tests | 5,735 checks | exhaustive subcircuit tests, target over 100,000 checks |
+
+## Honesty rules
+
+- Combinational datapath (ALU, multiplier, divider, shifter, adders) is built
+  only from NAND gates, with gate count and logic depth measured from the
+  constructed gate network, not estimated.
+- Registers, RAM, ROM and cache storage are behavioural models in the
+  simulator. They are not claimed as NAND latch circuits. A latch level
+  register file is future work.
+- Control decode in the simulator is behavioural. The datapath units it
+  selects are NAND networks.
+- No spec is written into README until a test in test16.js proves it.
+
+## Phases
+
+1. NAND core with gate counting, depth tracking and optional netlist recording.
+2. Adders: ripple and carry lookahead, both widths, exhaustive tests.
+3. 16-bit ALU: 16 operations, flags Z N C V.
+4. Multiplier and divider units, exhaustive small width plus structured
+   16-bit tests.
+5. CPU: 8 registers, PC, SP, flags, stack, call/return, interrupts, UART,
+   timer port, instruction cache with stats, execution trace and VCD export.
+6. Assembler: labels, comments, hex immediates, memory operands.
+7. Fault injection: stuck at output bit coverage over test vectors.
+8. UI panel in index.html: assemble, run, step, registers, UART output, specs.
+9. README update with measured numbers only.
+
+## Remaining after this pass
+
+- Push to TapeGit and sync GitHub (needs Apurbo approval, small gas).
+- Latch level register file and RAM from NAND/LATCH primitives.
+- Pipelined variant with hazard handling.
+- Formal equivalence proof against a reference model.
+- Day 11 post and video.
