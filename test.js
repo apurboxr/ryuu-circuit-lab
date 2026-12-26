@@ -1,4 +1,4 @@
-const { NAND, halfAdder, fullAdder } = require("./circuits.js");
+const { NAND, halfAdder, fullAdder, fourBitAdder } = require("./circuits.js");
 
 let failed = 0;
 function check(name, got, want) {
@@ -14,6 +14,11 @@ for (const a of [0, 1]) for (const b of [0, 1]) {
 for (const a of [0, 1]) for (const b of [0, 1]) for (const c of [0, 1]) {
   const total = a + b + c;
   check(`fullAdder(${a},${b},${c})`, fullAdder(a, b, c), { sum: total & 1, carry: total >> 1 });
+}
+
+for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) for (const c of [0, 1]) {
+  const total = a + b + c;
+  check(`fourBitAdder(${a},${b},${c})`, fourBitAdder(a, b, c), { sum: total & 15, carry: total >> 4 });
 }
 
 console.log(failed === 0 ? "\nAll circuits PASS ✅" : `\n${failed} BROKEN ❌`);

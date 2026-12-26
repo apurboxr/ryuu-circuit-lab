@@ -18,7 +18,7 @@
 </head>
 <body>
 <h1>⚡ Ryuu Circuit Lab</h1>
-<p class="sub">Half adder &amp; full adder built only from NAND gates — TapeOut style. Flip the inputs, try to break it.</p>
+<p class="sub">Half adder, full adder and 4 bit adder built only from NAND gates — TapeOut style. Flip the inputs, try to break it.</p>
 
 <div class="card">
   <h2>Half Adder (5 NAND gates)</h2>
@@ -36,11 +36,21 @@
   <table id="fa-table"><tr><th>A</th><th>B</th><th>Cin</th><th>Sum</th><th>Carry</th></tr></table>
 </div>
 
-<p class="sub">Day 9/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
+<div class="card">
+  <h2>4 Bit Adder</h2>
+  <div>A <span id="fb-a"></span></div>
+  <div>B <span id="fb-b"></span></div>
+  <div class="out">SUM = <b id="fb-sum">0</b> &nbsp; CARRY = <b id="fb-carry">0</b></div>
+  <div class="out" id="fb-dec"></div>
+</div>
+
+<p class="sub">Day 10/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
 
 <script src="circuits.js"></script>
 <script>
   const state = { "ha-a":0, "ha-b":0, "fa-a":0, "fa-b":0, "fa-c":0 };
+  const fb = { a:[0,0,0,0], b:[0,0,0,0] };
+  for (const side of ["a","b"]) for (let i=3;i>=0;i--) { const btn=document.createElement("button"); btn.className="bit"; btn.id=`fb-${side}${i}`; btn.textContent="0"; btn.onclick=()=>{fb[side][i]^=1;render();}; document.getElementById(`fb-${side}`).appendChild(btn); }
   const table = document.getElementById("fa-table");
   for (const a of [0,1]) for (const b of [0,1]) for (const c of [0,1]) {
     const r = fullAdder(a,b,c);
@@ -61,6 +71,12 @@
     document.getElementById("fa-sum").textContent = fa.sum;
     document.getElementById("fa-carry").textContent = fa.carry;
     document.querySelectorAll("#fa-table tr").forEach(r => r.classList.remove("active"));
+    const av=fb.a.reduce((v,bit,i)=>v+(bit<<i),0), bv=fb.b.reduce((v,bit,i)=>v+(bit<<i),0);
+    for (const side of ["a","b"]) for (let i=0;i<4;i++){const el=document.getElementById(`fb-${side}${i}`);el.textContent=fb[side][i];el.classList.toggle("on",fb[side][i]===1);}
+    const fbr=fourBitAdder(av,bv,0);
+    document.getElementById("fb-sum").textContent=fbr.sum.toString(2).padStart(4,"0");
+    document.getElementById("fb-carry").textContent=fbr.carry;
+    document.getElementById("fb-dec").textContent=`${av} + ${bv} = ${av+bv}`;
     document.getElementById(`row-${state["fa-a"]}${state["fa-b"]}${state["fa-c"]}`).classList.add("active");
   }
   for (const id in state) document.getElementById(id).onclick = () => { state[id] ^= 1; render(); };

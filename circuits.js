@@ -20,6 +20,18 @@ function fullAdder(a, b, cin) {
   return { sum: second.sum, carry: OR(first.carry, second.carry) };
 }
 
+// 4 bit adder: four full adders chained, carry ripples through.
+function fourBitAdder(a, b, cin) {
+  let carry = cin || 0;
+  let sum = 0;
+  for (let i = 0; i < 4; i++) {
+    const r = fullAdder((a >> i) & 1, (b >> i) & 1, carry);
+    if (r.sum) sum |= (1 << i);
+    carry = r.carry;
+  }
+  return { sum, carry };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder };
+  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder };
 }
