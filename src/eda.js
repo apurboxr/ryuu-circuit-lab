@@ -46,6 +46,8 @@
   // Evaluate a recorded NAND netlist. inputValues: {signalId: 0|1}.
   // stuck: optional {gateId, value} forcing that gate output.
   function evalNetlist(schematic, inputValues, stuck) {
+    if (stuck && stuck.value !== 0 && stuck.value !== 1)
+      throw new Error("stuck value must be 0 or 1");
     const v = new Map();
     for (const inp of schematic.inputs) v.set(inp.id, inputValues[inp.id] ? 1 : 0);
     for (const c of (schematic.consts || [])) v.set(c.id, c.value);
@@ -57,7 +59,10 @@
       v.set(g.id, out);
     }
     const out = {};
-    for (const o of schematic.outputs) out[o.name] = v.get(o.id) || 0;
+    for (const o of schematic.outputs) {
+      if (!v.has(o.id)) throw new Error("netlist output " + o.name + " has an undefined wire");
+      out[o.name] = v.get(o.id);
+    }
     return out;
   }
 
@@ -76,6 +81,8 @@
 
   // Deterministic vector set, seeded LCG so reports are reproducible.
   function makeVectors(count, width, seed) {
+    if (!Number.isInteger(count) || count < 0) throw new Error("vector count must be a non-negative integer");
+    if (!Number.isInteger(width) || width < 1 || width > 16) throw new Error("vector width must be 1 to 16");
     let s = seed || 0x2545f491;
     const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s; };
     const mask = (1 << width) - 1, out = [[0, 0], [mask, mask], [mask, 1], [1, mask]];
@@ -87,7 +94,8 @@
   function gateFaultCoverage(unit, vectorCount) {
     const sch = buildSchematic(unit);
     const width = unit === "fullAdder" ? 1 : (unit === "ripple8" || unit === "cla8") ? 8 : 4;
-    const vectors = makeVectors(vectorCount || 48, width);
+    const vectors = makeVectors(vectorCount === undefined ? 48 : vectorCount, width);
+    if (!vectors.length) throw new Error("fault coverage needs at least one vector");
     // alu4: cycle all 16 opcodes. Adders: alternate carry-in.
     const extraFor = (i) => unit === "alu4" ? (i % 16) : (i & 1);
     const good = vectors.map(([a, b], i) =>
@@ -114,8 +122,10 @@
 
   function timingReport(gateDelayNs, clockMHz) {
     const delay = gateDelayNs === undefined ? 0.1 : gateDelayNs;
-    if (!(delay > 0) || !Number.isFinite(delay)) throw new Error("gate delay must be positive");
-    if (clockMHz !== undefined && clockMHz !== null && !(clockMHz > 0))
+    if (typeof delay !== "number" || !(delay > 0) || !Number.isFinite(delay))
+      throw new Error("gate delay must be positive");
+    if (clockMHz !== undefined && clockMHz !== null &&
+        (typeof clockMHz !== "number" || !(clockMHz > 0) || !Number.isFinite(clockMHz)))
       throw new Error("clock MHz must be positive");
     const periodNs = clockMHz ? 1000 / clockMHz : null;
     const units = R.unitStats();
@@ -169,6 +179,8 @@
     return s + ".end\n";
   }
   function exportNetlist(unit, format) {
+    if (!["verilog", "blif", "json"].includes(format))
+      throw new Error("unknown netlist format " + format);
     const sch = buildSchematic(unit);
     if (format === "verilog") return netlistVerilog(sch);
     if (format === "blif") return netlistBLIF(sch);
@@ -182,9 +194,9 @@
       "$var wire 1 # z $end\n$var wire 1 $ n $end\n$var wire 1 % c $end\n$var wire 1 & v $end\n" +
       "$upscope $end\n$enddefinitions $end\n$dumpvars\nb0 !\nb0 \"\n0#\n0$\n0%\n0&\n$end\n";
     for (const t of trace) {
-      s += "#" + t.cycle + "\nb" + (t.pc || 0).toString(2).padStart(16, "0") + " !\n" +
-        "b" + (t.value || 0).toString(2).padStart(16, "0") + " \"\n" +
-        (t.Z || 0) + "#\n" + (t.N || 0) + "$\n" + (t.C || 0) + "%\n" + (t.V || 0) + "&\n";
+      s += "#" + t.cycle + "\nb" + ((t.pc || 0) & 0xffff).toString(2).padStart(16, "0") + " !\n" +
+        "b" + ((t.value || 0) & 0xffff).toString(2).padStart(16, "0") + " \"\n" +
+        ((t.Z || 0) & 1) + "#\n" + ((t.N || 0) & 1) + "$\n" + ((t.C || 0) & 1) + "%\n" + ((t.V || 0) & 1) + "&\n";
     }
     return s;
   }
@@ -202,7 +214,9 @@
   }
 
   // Logic simulator: evaluate one unit, or sweep vectors.
+  const SIM_UNITS = ["alu16", "alu8", "alu4", "cla16", "ripple16", "cla8", "ripple8", "mul16", "div16"];
   function simulate(unit, a, b, op) {
+    if (!SIM_UNITS.includes(unit)) throw new Error("unknown simulate unit " + unit);
     if (!Number.isInteger(a) || !Number.isInteger(b)) throw new Error("inputs must be integers");
     const inWidth = unit.endsWith("4") ? 4 : unit.endsWith("8") ? 8 : 16;
     const mask = (1 << inWidth) - 1;
@@ -230,8 +244,9 @@
       gates: R.stats().gates }, extra);
   }
   function simulateSweep(unit, op, count) {
+    if (!SIM_UNITS.includes(unit)) throw new Error("unknown simulate unit " + unit);
     const width = unit.endsWith("4") ? 4 : unit.endsWith("8") ? 8 : 16;
-    return makeVectors(count || 16, width).map(([a, b]) => simulate(unit, a, b, op));
+    return makeVectors(count === undefined ? 16 : count, width).map(([a, b]) => simulate(unit, a, b, op));
   }
 
   // Schematic layout: x by logic depth, y by order within depth.

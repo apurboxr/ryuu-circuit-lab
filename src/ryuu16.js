@@ -27,6 +27,8 @@
   const ONE = () => constant(1);
 
   function NAND(a, b) {
+    if (!a || !b || (a.v !== 0 && a.v !== 1) || (b.v !== 0 && b.v !== 1))
+      throw new Error("NAND inputs must be signals with v 0 or 1");
     gateCount++;
     const out = sig(a.v & b.v ? 0 : 1, Math.max(a.d, b.d) + 1);
     if (recording) netlist.push({ id: out.id, type: "NAND", in: [a.id, b.id], depth: out.d });
@@ -57,6 +59,10 @@
     return v;
   }
   function depthOf(bs) { return bs.reduce((m, s) => Math.max(m, s.d), 0); }
+  function sameWidth(A, B, what) {
+    if (!Array.isArray(A) || !Array.isArray(B) || A.length !== B.length || A.length < 1)
+      throw new Error(what + " operands must have equal non-zero width");
+  }
   function orTree(bs) {
     let cur = bs.slice();
     if (!cur.length) return ZERO();
@@ -87,6 +93,7 @@
     return { sum, carry };
   }
   function rippleAdder(A, B, cin) {
+    sameWidth(A, B, "rippleAdder");
     const sum = [];
     let carry = cin || ZERO();
     for (let i = 0; i < A.length; i++) {
@@ -97,6 +104,7 @@
   }
   // Carry lookahead: carry into bit i from generate/propagate prefix terms.
   function claAdder(A, B, cin) {
+    sameWidth(A, B, "claAdder");
     const n = A.length;
     const g = [], p = [];
     for (let i = 0; i < n; i++) { g.push(AND(A[i], B[i])); p.push(XOR(A[i], B[i])); }
@@ -123,6 +131,9 @@
 
   // ---------- Barrel shifter (amount 0..15 for 16-bit, generic width) ----------
   function barrelShift(A, amountBits, mode) {
+    if (!["SHL", "SHR", "SAR", "ROL"].includes(mode)) throw new Error("bad shift mode " + mode);
+    if (!Array.isArray(A) || !A.length || !Array.isArray(amountBits) || !amountBits.length)
+      throw new Error("barrelShift needs non-empty operands");
     // mode: SHL, SHR, SAR, ROL
     let cur = A.slice();
     const n = A.length;
@@ -148,6 +159,7 @@
 
   // ---------- Multiplier: unsigned width x width -> 2*width ----------
   function multiplier(A, B) {
+    sameWidth(A, B, "multiplier");
     const n = A.length;
     let rows = [];
     for (let j = 0; j < n; j++) {
@@ -171,6 +183,7 @@
 
   // ---------- Divider: unsigned restoring, quotient + remainder ----------
   function divider(A, B) {
+    sameWidth(A, B, "divider");
     const n = A.length;
     let rem = [];
     for (let i = 0; i <= n; i++) rem.push(ZERO()); // n+1 bits
@@ -195,6 +208,8 @@
   const ALU_OPS = ["ADD","SUB","AND","OR","XOR","NOT","INC","DEC",
                    "SHL","SHR","SAR","ROL","MUL","DIV","MOD","PASS"];
   function alu(A, B, opCode) {
+    sameWidth(A, B, "alu");
+    if (!Array.isArray(opCode) || opCode.length !== 4) throw new Error("alu opCode must be 4 bits");
     // opCode: array of 4 signals. All datapaths are constructed, then a
     // NAND mux tree selects the result. Width generic; CPU uses 16.
     const n = A.length;
@@ -346,6 +361,7 @@
       this.flags = { Z: 0, N: 0, C: 0, V: 0 };
       this.ram.fill(0); this.halted = false; this.cycles = 0;
       this.interruptsEnabled = false; this.pendingIrqs.clear(); this.pendingIrq = -1;
+      this.irqMask = 0xffff; this.irqVectorBase = 0x0100;
       this.uartTx = []; this.uartRx = []; this.trace = []; this.traceDropped = 0;
       this.cache = new Array(256).fill(null); this.cacheHits = 0; this.cacheMisses = 0;
     }
@@ -411,6 +427,7 @@
       if (deliverable.length && this.interruptsEnabled) {
         const irq = deliverable[0]; // lowest number first
         if (this.irqVectorBase + irq * 16 > 65535) throw new Error("IRQ vector out of range");
+        if (this.sp - 2 < this.stackLimit) throw new Error("stack overflow");
         this.clearInterrupt(irq);
         this.interruptsEnabled = false;
         this.pushWord(this.pc);
@@ -436,7 +453,7 @@
       this.cycles++;
       const aluOps = { ADD:"ADD", SUB:"SUB", AND:"AND", OR:"OR", XOR:"XOR",
         MUL:"MUL", DIV:"DIV", MOD:"MOD", SHL:"SHL", SHR:"SHR", SAR:"SAR" };
-      let traceOp = name, traceValue = null;
+      let traceOp = name, traceValue = null, traceRd = rd;
       if (name === "NOP" && word !== 0) {
         // EXT prefix (two words): exposes NOT INC DEC ROL PASS and 16-bit
         // branch/call targets without changing the 32 opcode count.
@@ -445,10 +462,11 @@
         this.pc = (this.pc + 1) & 0xffff;
         const extOps = ["NOT", "INC", "DEC", "ROL", "PASS"];
         if (sub < 5) {
-          traceOp = extOps[sub];
+          traceOp = extOps[sub]; traceRd = erd;
           const r = aluEval(this.regs[ers], this.regs[(second >> 2) & 7], traceOp, 16);
           this.regs[erd] = r.result; this.setFlagsFromAlu(r); traceValue = r.result;
         } else if (sub === 5) {
+          traceRd = -1;
           const cond = erd; // 0 JMP 1 JZ 2 JNZ 3 JC 4 CALL, second word = full target
           traceOp = ["JMP16", "JZ16", "JNZ16", "JC16", "CALL16"][cond];
           if (!traceOp) throw new Error("bad EXT branch condition " + cond);
@@ -514,7 +532,7 @@
         const writesReg = ["MOV","LDI","LUI","LOAD","POP","IN"].includes(name);
         traceValue = writesReg ? this.regs[rd] : this.pc;
       }
-      this.pushTrace({ cycle: this.cycles, pc: pcBefore, op: traceOp, rd, value: traceValue,
+      this.pushTrace({ cycle: this.cycles, pc: pcBefore, op: traceOp, rd: traceRd, value: traceValue,
         Z: this.flags.Z, N: this.flags.N, C: this.flags.C, V: this.flags.V });
       return !this.halted;
     }
@@ -522,19 +540,25 @@
       if (maxSteps !== undefined && (!Number.isInteger(maxSteps) || maxSteps < 0))
         throw new Error("maxSteps must be a non-negative integer");
       let steps = 0;
-      while (!this.halted && steps < (maxSteps || 100000)) { this.step(); steps++; }
+      const limit = maxSteps === undefined ? 100000 : maxSteps;
+      while (!this.halted && steps < limit) { this.step(); steps++; }
       return steps;
     }
-    uartText() { return String.fromCharCode.apply(null, this.uartTx); }
+    uartText() {
+      let out = "";
+      for (let i = 0; i < this.uartTx.length; i += 8192)
+        out += String.fromCharCode.apply(null, this.uartTx.slice(i, i + 8192));
+      return out;
+    }
     toVCD() {
       let out = "$timescale 1ns $end\n$scope module ryuu16 $end\n" +
         "$var wire 16 ! pc $end\n$var wire 16 \" rd_value $end\n" +
         "$var wire 1 # z $end\n$var wire 1 $ n $end\n$var wire 1 % c $end\n$var wire 1 & v $end\n" +
         "$upscope $end\n$enddefinitions $end\n";
       for (const t of this.trace) {
-        out += "#" + t.cycle + "\nb" + (t.pc || 0).toString(2).padStart(16, "0") + " !\n" +
-          "b" + (t.value || 0).toString(2).padStart(16, "0") + " \"\n" +
-          (t.Z || 0) + "#\n" + (t.N || 0) + "$\n" + (t.C || 0) + "%\n" + (t.V || 0) + "&\n";
+        out += "#" + t.cycle + "\nb" + ((t.pc || 0) & 0xffff).toString(2).padStart(16, "0") + " !\n" +
+          "b" + ((t.value || 0) & 0xffff).toString(2).padStart(16, "0") + " \"\n" +
+          ((t.Z || 0) & 1) + "#\n" + ((t.N || 0) & 1) + "$\n" + ((t.C || 0) & 1) + "%\n" + ((t.V || 0) & 1) + "&\n";
       }
       return out;
     }
@@ -544,8 +568,10 @@
   function parseNumber(s) {
     if (s === undefined || s === null) return null;
     s = String(s).trim();
-    if (/^[+-]?0x[0-9a-fA-F]+$/.test(s)) return parseInt(s, 16);
-    if (/^[+-]?0b[01]+$/.test(s)) return parseInt(s.replace("0b", ""), 2) * (s[0] === "-" ? -1 : 1);
+    const sign = s[0] === "-" ? -1 : 1;
+    const body = s.replace(/^[+-]/, "");
+    if (/^0x[0-9a-fA-F]+$/.test(body)) return sign * parseInt(body.slice(2), 16);
+    if (/^0b[01]+$/.test(body)) return sign * parseInt(body.slice(2), 2);
     if (/^[+-]?\d+$/.test(s)) return parseInt(s, 10);
     return null;
   }
@@ -677,7 +703,7 @@
       } else if (mn === "IN" || mn === "OUT") {
         need(2);
         const port = parseNumber(mn === "IN" ? args[1] : args[0]);
-        if (port === null || port < 0 || port > 31) throw new Error("line " + lineNo + ": port out of range");
+        if (port === null || port < 0 || port > 4) throw new Error("line " + lineNo + ": port out of range (0 to 4)");
         word = op | (reg(mn === "IN" ? args[0] : args[1], lineNo) << 8) | port;
       }
       else throw new Error("line " + lineNo + ": unhandled " + mn);
