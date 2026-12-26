@@ -5,7 +5,7 @@ A tiny open-source circuit playground for learning how digital circuits work, bu
 ## What it does
 
 - Interactive **half adder**, **full adder** and **4 bit adder** built from basic logic gates
-- A **NAND gate** explorer, NAND is one of TapeOut's two primitives (with LATCH), so every circuit here is shown the way it would be built from NANDs
+- A **NAND gate** explorer, NAND is one of TapeOut's two primitives (with LATCH), the combinational datapath units are NAND networks, while registers, RAM, ROM and cache storage are behavioural simulator models, stated openly below
 - Live truth tables that update as you flip the inputs
 - A "break it" challenge: try every input combination and verify the outputs yourself
 - **Ryuu16**, an original 16-bit CPU whose combinational datapath is constructed only from NAND gates, with an assembler and simulator in the page
@@ -13,7 +13,7 @@ A tiny open-source circuit playground for learning how digital circuits work, bu
 ## Ryuu16 measured specs
 
 All numbers below are measured by `node test16.js` on 2026-12-26:
-**346,505 checks, 0 failures**, including exhaustive 8-bit ripple and CLA
+**346,547 checks, 0 failures**, including exhaustive 8-bit ripple and CLA
 adders (all 65,536 input pairs each), exhaustive 16-bit INC and NOT (all
 65,536 values each), exhaustive 4-bit ALU over all 16 operations, and an
 exhaustive 8-bit multiplier (all 65,536 products).
@@ -21,8 +21,8 @@ exhaustive 8-bit multiplier (all 65,536 products).
 | Spec | Ryuu16 |
 |---|---|
 | Datapath width | 16 bit |
-| Opcodes | 32 |
-| Registers | 8 x 16 bit, plus PC, SP and Z N C V flags |
+| Opcodes | 32, plus two-word EXT forms for NOT INC DEC ROL PASS and 16-bit branch/call targets |
+| Registers | 8 x 16 bit (r0 is writable, not a hardwired zero), plus PC, SP and Z N C V flags |
 | RAM / ROM | 65,536 x 16-bit words each |
 | ALU | 16 operations, 12,571 NAND gates measured |
 | Ripple adder 16 | 160 NAND, depth 36 |
@@ -30,14 +30,16 @@ exhaustive 8-bit multiplier (all 65,536 products).
 | Multiplier | 16x16 to 32 bit, 5,312 NAND, depth 88 |
 | Divider | 16/16 quotient and remainder, 4,254 NAND, depth 613 including remainder |
 | Barrel shifter | SHL SHR SAR ROL by 0 to 15, 256 NAND, depth 9 |
-| Interrupts | one pending maskable IRQ, handler at vector base plus IRQ number, IRET |
-| UART | IN/OUT ports for TX, RX and status, plus a timer port |
+| Interrupts | queued maskable IRQs 0 to 15, lowest first, 16 word vector slots at base plus IRQ x 16, IRET |
+| UART | IN/OUT ports: 0 TX/RX data, 1 status (bit0 RX ready, bit1 TX ready, bit2 TX empty), 2 timer, 3 RX count, 4 TX count. Simulator model, TX never blocks, no baud or framing |
 | Instruction cache | direct mapped, 256 lines, hit and miss counters |
-| Extras | assembler with labels, execution trace, VCD export, netlist export, gate level stuck-at fault coverage in EDA workbench |
+| Extras | assembler with labels, hex/binary numbers, label LDI/LUI, far branches, execution trace capped at 100,000 entries, VCD export, netlist export, gate level stuck-at fault coverage in EDA workbench |
+| Stack | 256 words at 0xfe00 to 0xff00, overflow and underflow are errors, not silent wrap |
+| Semantics notes | CPU MUL keeps the low 16 bits, shift amount is the low 4 bits, divide by zero gives quotient 0xffff and remainder = dividend |
 
 ## Ryuu EDA Workbench
 
-Original workbench in `src/eda.js`, tested by `node test_eda.js`:
+Original workbench in `src/eda.js`, tested by `node test_eda.js` (**380 checks, 0 failures**):
 
 - Logic simulator for ALU, ripple and CLA adders, multiplier and divider, plus 16 vector sweeps
 - Live waveform viewer canvas for PC, destination register value and Z N C V flags, updated on run and step
@@ -65,6 +67,13 @@ node test.js
 node test16.js
 node test_eda.js
 ```
+
+## On-chain provenance
+
+- TapeGit: https://tapegit.com/repo.html?r=36.2.101
+- GitHub mirror: https://github.com/apurboxr/ryuu-circuit-lab
+- Circuit 36, Genesis CPU X #101, X Layer, tape address `tape://36.2.101.tape`
+- The one-time container fee was paid once on 2026-12-25. It must not be paid again for Circuit 36. Later pushes use only small gas from the authorised computer key.
 
 ## Why
 

@@ -57,7 +57,7 @@
 
 <div class="card" style="max-width:760px">
   <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
-  <p class="sub">32 opcodes, hardware multiply and divide, barrel shifter, interrupts, UART, instruction cache. 346,505 checks pass in test16.js.</p>
+  <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,547 checks pass in test16.js.</p>
   <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
 LDI r2, 1
 LDI r3, 10
@@ -200,7 +200,7 @@ HALT</textarea>
 </script>
 <script>
   const $ = (id) => document.getElementById(id);
-  const parseVal = (s) => { const v = Number(s.trim()); if (!Number.isFinite(v)) throw new Error("bad number " + s); return v; };
+  const parseVal = (s) => { const v = Number(s.trim()); if (!Number.isInteger(v)) throw new Error("bad integer " + s); return v; };
   const opSel = $("eda-op");
   Ryuu16.ALU_OPS.forEach(op => { const o = document.createElement("option"); o.textContent = op; opSel.appendChild(o); });
   function download(name, text) {
@@ -220,7 +220,7 @@ HALT</textarea>
   $("eda-list").onclick = () => { try {
     const asm = Ryuu16.assemble($("r16-src").value);
     $("eda-list-out").textContent =
-      asm.image.map((w,i) => i.toString().padStart(4,"0") + "  0x" + w.toString(16).padStart(4,"0") +
+      asm.words.map(({addr,word:w}) => addr.toString().padStart(4,"0") + "  0x" + w.toString(16).padStart(4,"0") +
         "  " + (Ryuu16.OPCODES[w >> 11] || "?")).join("\n") +
       "\nlabels " + JSON.stringify(asm.labels);
   } catch(e) { $("eda-list-out").textContent = "Error: " + e.message; } };

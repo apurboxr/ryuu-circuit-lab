@@ -106,6 +106,27 @@ ok(E.simulateSweep("alu8", "ADD", 32).every(r => r.result === ((r.a + r.b) & 0xf
   cpu.loadProgram(R.assemble("LDI r1, 9\nHALT").image); cpu.halted=false; cpu.run();
   eq(cpu.regs[1], 9, "cache invalidated on reload");
 }
+
+// Audit regressions: masking, depth includes carry/remainder, undefined wires.
+{
+  eq(E.simulate("alu8", 0x1ff, 1, "ADD").a, 0xff, "sim input masked");
+  eq(E.simulate("cla16", 40000, 30000).depth, 22, "sim cla depth");
+  eq(E.simulate("div16", 100, 7).depth, 613, "sim div depth incl remainder");
+  let threw = 0;
+  try { E.simulate("alu16", 1.5, 2, "ADD"); } catch (e) { threw = 1; }
+  eq(threw, 1, "sim rejects non integer");
+  threw = 0;
+  const sch = E.buildSchematic("fullAdder");
+  sch.gates[0].in[0] = 999999;
+  try { E.evalNetlist(sch, E.inputValuesFor(sch, 1, 0, 0)); } catch (e) { threw = 1; }
+  eq(threw, 1, "evalNetlist rejects undefined wire");
+  threw = 0;
+  try { E.timingReport(0, 100); } catch (e) { threw = 1; }
+  eq(threw, 1, "timing rejects zero delay");
+  const f = E.gateFaultCoverage("alu4", 48);
+  ok(f.total > 0 && f.percent > 0, "alu4 fault coverage runs all opcodes");
+  console.log("alu4 fault coverage", f.detected + "/" + f.total, f.percent + "%");
+}
 console.log("TOTAL: " + checks + " checks, " + failures + " failures");
 console.log(failures ? "FAIL" : "ALL PASS");
 process.exit(failures ? 1 : 0);

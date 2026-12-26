@@ -1,6 +1,7 @@
 # Ryuu Circuit Lab — Plan to exceed TapeForge v2.0
 
-Date: 2026-12-26. Status updated after audit: Ryuu16 and EDA workbench were pushed to TapeGit and synced to GitHub on 2026-12-26 with Apurbo approval.
+Date: 2026-12-26. Status: Ryuu16, EDA workbench and the first audit fixes were pushed to TapeGit and synced to GitHub on 2026-12-26 with Apurbo approval. A second full end-to-end audit pass (EXT ops, far branches, IRQ queue and mask, UART status, stack bounds, assembler errors) is local only until Apurbo approves the next push. No gas was spent on the local pass.
+Provenance: Circuit 36, Genesis CPU X #101, X Layer, tape://36.2.101.tape. The 0.08 OKB container fee was paid once on 2026-12-25 and must never be paid again for this circuit.
 Original design. No TapeForge code copied; only its published headline specs are
 used as the bar to beat.
 
@@ -54,8 +55,9 @@ used as the bar to beat.
 
 ## Remaining after this pass
 
-- Push audit fixes to TapeGit and sync GitHub (needs Apurbo approval, small gas).
+- Push the second audit pass to TapeGit and sync GitHub (needs Apurbo approval, small gas).
 - Latch level register file and RAM from NAND/LATCH primitives.
 - Pipelined variant with hazard handling.
 - Formal equivalence proof against a reference model.
-- Post with big detailed caption. Day count and video choice need Apurbo confirmation.
+- Post with big detailed caption: full details, specs, proof links and test results, never a short caption. Day count and video choice need Apurbo confirmation.
+- Caption must say pure NAND datapath, not pure NAND CPU, unless the behavioural storage limit is stated in the same post.

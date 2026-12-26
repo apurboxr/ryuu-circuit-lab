@@ -274,6 +274,112 @@ section("structural stats", () => {
   check("fault coverage measured", fc.total, 32);
 });
 
+// Audit regressions: EXT ops, far branches, IRQ queue, UART, stack, assembler.
+section("audit regressions", () => {
+  let cpu = runProgram(`
+    LDI r1, 0x0f
+    NOT r2, r1
+    INC r3, r1
+    DEC r4, r1
+    PASS r5, r1
+    LDI r6, 4
+    ROL r7, r1, r6
+    HALT`);
+  check("EXT NOT", cpu.regs[2], 0xfff0);
+  check("EXT INC", cpu.regs[3], 16);
+  check("EXT DEC", cpu.regs[4], 14);
+  check("EXT PASS", cpu.regs[5], 15);
+  check("EXT ROL", cpu.regs[7], 0xf0);
+
+  // Far jump and far call beyond the old 11-bit reach.
+  cpu = runProgram("JMP far\nLDI r1, 1\nHALT\n.org 3000\nfar:\nLDI r1, 7\nCALL sub\nHALT\n.org 4000\nsub:\nLDI r2, 9\nRET");
+  check("far JMP", cpu.regs[1], 7);
+  check("far CALL/RET", cpu.regs[2], 9);
+  cpu = runProgram("LDI r1, 0\nCMP r1, r1\nJZ far\nLDI r2, 1\nHALT\n.org 2500\nfar:\nLDI r2, 5\nHALT");
+  check("far JZ taken", cpu.regs[2], 5);
+  cpu = runProgram("LDI r1, 1\nLDI r2, 0\nCMP r1, r2\nJZ far\nLDI r3, 3\nHALT\n.org 2500\nfar:\nLDI r3, 5\nHALT");
+  check("far JZ not taken skips operand", cpu.regs[3], 3);
+
+  // IRQ queue: two pending, lowest first, mask holds one back, validation.
+  cpu = new R.CPU();
+  cpu.loadProgram(R.assemble("EI\nspin:\nJMP spin\n.org 256\nLDI r5, 1\nADD r6, r6, r5\nIRET\n.org 272\nLDI r5, 2\nADD r6, r6, r5\nIRET").image, 0);
+  cpu.step();
+  cpu.raiseInterrupt(1); cpu.raiseInterrupt(0);
+  check("irq queue keeps both", cpu.pendingIrqs.size, 2);
+  cpu.step(); cpu.run(20);
+  check("irq0 then irq1 both handled", cpu.regs[6], 3);
+  let threw = 0;
+  try { cpu.raiseInterrupt(16); } catch (e) { threw = 1; }
+  check("irq number validated", threw, 1);
+  cpu = new R.CPU();
+  cpu.loadProgram(R.assemble("EI\nHALT\n.org 256\nLDI r6, 1\nIRET").image, 0);
+  cpu.setIrqMask(0); cpu.raiseInterrupt(0); cpu.run(10);
+  check("masked irq not delivered", cpu.regs[6], 0);
+  check("masked irq stays pending", cpu.pendingIrqs.size, 1);
+
+  // UART status bits and counts.
+  cpu = runProgram("IN r1, 1\nIN r2, 3\nOUT 0, r1\nIN r3, 1\nIN r4, 4\nHALT", (c) => { c.uartRx.push(65); });
+  check("uart status rx+tx ready+empty", cpu.regs[1], 7);
+  check("uart rx count", cpu.regs[2], 1);
+  check("uart status after tx", cpu.regs[3], 3);
+  check("uart tx count", cpu.regs[4], 1);
+
+  // Stack bounds are errors, not silent wrap.
+  cpu = new R.CPU(); threw = 0;
+  try { cpu.popWord(); } catch (e) { threw = 1; }
+  check("stack underflow throws", threw, 1);
+  cpu = new R.CPU(); threw = 0;
+  try { for (let i = 0; i < 300; i++) cpu.pushWord(i); } catch (e) { threw = 1; }
+  check("stack overflow throws", threw, 1);
+
+  // Trace: control ops record PC, cap drops oldest and counts drops.
+  cpu = runProgram("LDI r1, 5\nJMP end\nLDI r1, 9\nend:\nHALT");
+  check("trace jmp value is pc", cpu.trace[1].value, 3);
+  cpu.traceLimit = 2; cpu.pushTrace({ cycle: 99, pc: 0, op: "X", value: 0 });
+  cpu.pushTrace({ cycle: 100, pc: 0, op: "Y", value: 0 });
+  check("trace capped", cpu.trace.length, 2);
+  check("trace drops counted", cpu.traceDropped > 0 ? 1 : 0, 1);
+
+  // loadProgram resets stale state and validates fit.
+  cpu = runProgram("LDI r1, 7\nOUT 0, r1\nHALT");
+  cpu.loadProgram(R.assemble("HALT").image, 0);
+  check("reload clears regs", cpu.regs[1], 0);
+  check("reload clears halted", cpu.halted ? 1 : 0, 0);
+  check("reload clears uart", cpu.uartTx.length, 0);
+  threw = 0;
+  try { cpu.loadProgram([1, 2], 65535); } catch (e) { threw = 1; }
+  check("oversize program throws", threw, 1);
+  threw = 0;
+  try { cpu.loadProgram([70000], 0); } catch (e) { threw = 1; }
+  check("bad word throws", threw, 1);
+
+  // Assembler: clear errors, hex/binary offsets, label LDI/LUI, overlap.
+  const bad = ["LDI r1", "NOP r1", "ADD r1, r2", "LDI r1, nowhere", "MOV r1, r9",
+    ".org 0\nHALT\n.org 0\nHALT", "LOAD r1, [r2+0x20]", "IN r1, 99", "BOGUS r1"];
+  for (const src of bad) {
+    threw = 0;
+    try { R.assemble(src); } catch (e) { threw = /line \d+/.test(e.message) ? 1 : 0; }
+    check("assembler rejects: " + src.split("\n").pop(), threw, 1);
+  }
+  cpu = runProgram(`
+    LDI r5, 0
+    LUI r5, 2
+    LDI r1, 42
+    STORE r1, [r5+0x3]
+    LOAD r2, [r5+0b11]
+    LDI r3, target
+    LUI r4, target
+    HALT
+    .org 0x123
+  target:
+    HALT`);
+  check("hex offset store/load", cpu.regs[2], 42);
+  check("LDI label low byte", cpu.regs[3], 0x23);
+  check("LUI label high byte", cpu.regs[4], 0x100);
+  check("shift amount is low 4 bits", R.aluEval(1, 16, "SHL").result, 1);
+  check("div by zero quotient", R.aluEval(5, 0, "DIV").result, 65535);
+});
+
 console.log(`\nTOTAL: ${checks} checks, ${failures} failures`);
 console.log(failures === 0 ? "ALL PASS" : "BROKEN");
 process.exit(failures === 0 ? 0 : 1);
