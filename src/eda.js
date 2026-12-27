@@ -1,4 +1,4 @@
-// Ryuu EDA workbench — original logic simulator, waveform, schematic,
+// TapeNAND EDA workbench, original logic simulator, waveform, schematic,
 // netlist/VCD export, timing and gate-level fault tools for Ryuu16.
 // No third-party code. Works in browser (window.RyuuEDA) and Node.
 (function (global) {
