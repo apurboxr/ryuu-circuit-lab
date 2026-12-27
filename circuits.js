@@ -1,4 +1,4 @@
-// Ryuu Circuit Lab — logic gates built from NAND, TapeOut style.
+// TapeNAND, formerly Ryuu Circuit Lab. Logic gates built from NAND, TapeOut style.
 // NAND is universal: every gate below is constructed from NAND only.
 
 function bit(x, name) {

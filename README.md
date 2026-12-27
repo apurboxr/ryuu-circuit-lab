@@ -1,6 +1,8 @@
-# Ryuu Circuit Lab
+# TapeNAND
 
-A tiny open-source circuit playground for learning how digital circuits work, built for the TapeOut builder community.
+Formerly Ryuu Circuit Lab. Same project, same circuit, new name. Ryuu16 stays as the inner datapath name.
+
+An open source NAND circuit project for learning how digital circuits work, built for the TapeOut builder community.
 
 ## What it does
 
@@ -37,7 +39,7 @@ exhaustive 8-bit multiplier (all 65,536 products).
 | Stack | 256 words at 0xfe00 to 0xff00, overflow and underflow are errors, not silent wrap |
 | Semantics notes | CPU MUL keeps the low 16 bits, shift amount is the low 4 bits, divide by zero gives quotient 0xffff and remainder = dividend. Carry and overflow flags are set by ADD, SUB and CMP only; other ALU ops clear them |
 
-## Ryuu EDA Workbench
+## TapeNAND EDA Workbench
 
 Original workbench in `src/eda.js`, tested by `node test_eda.js` (**389 checks, 0 failures**):
 
@@ -77,7 +79,7 @@ node test_eda.js
 
 ## Why
 
-TapeOut lets builders design real circuits on-chain and own them as Circuit NFTs (Proof of Design). This lab is my public learning ledger: one small circuit at a time, tested honestly, PASS or BROKEN.
+TapeOut lets builders design real circuits on-chain and own them as Circuit NFTs (Proof of Design). TapeNAND is my public learning ledger: one small circuit at a time, tested honestly, PASS or BROKEN.
 
 Day 11/1000 building with TapeOut.
 

@@ -1,4 +1,4 @@
-// Ryuu EDA workbench tests. Run: node test_eda.js
+// TapeNAND EDA workbench tests. Run: node test_eda.js
 "use strict";
 const E = require("./src/eda.js");
 const R = require("./src/ryuu16.js");
