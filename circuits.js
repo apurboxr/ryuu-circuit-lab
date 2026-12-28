@@ -38,6 +38,37 @@ function fourBitAdder(a, b, cin) {
   return { sum, carry };
 }
 
+// Gated D latch from NAND only: NOT(D) is 1 NAND, then Sbar, Rbar, Q and
+// Qbar are 4 NAND gates. Total structural gate count: 5 NAND gates.
+// Power up state is honestly unknown, so write once with EN=1 before holding.
+// This is one step toward latch level storage. It does not make the present
+// Ryuu16 registers, RAM or ROM NAND circuits.
+function createDLatch() {
+  let q = null;
+  let qbar = null;
+  function step(d, en) {
+    bit(d, "d");
+    bit(en, "en");
+    const sbar = NAND(d, en);
+    const rbar = NAND(NOT(d), en);
+    if (q === null) {
+      if (en === 0) throw new Error("write once with EN=1 before holding, power up state is unknown");
+      q = d;
+      qbar = NOT(d);
+    }
+    for (let i = 0; i < 10; i++) {
+      const nextQ = NAND(sbar, qbar);
+      const nextQbar = NAND(rbar, nextQ);
+      if (nextQ === q && nextQbar === qbar) break;
+      q = nextQ;
+      qbar = nextQbar;
+      if (i === 9) throw new Error("latch did not settle");
+    }
+    return { q, qbar };
+  }
+  return { step, gateCount: 5 };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder };
+  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch };
 }

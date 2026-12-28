@@ -55,6 +55,15 @@
 </div>
 
 
+<div class="card">
+  <h2>Gated D Latch (5 NAND gates)</h2>
+  <p class="sub">Write once with EN=1, then EN=0 holds Q while D changes. Power up state is unknown. 29 checks pass in test-d-latch.js. One step toward latch level storage, present registers, RAM and ROM are still simulator models.</p>
+  <button class="bit" id="dl-d">0</button> D
+  <button class="bit" id="dl-en">1</button> EN
+  <div class="out">Q = <b id="dl-q">?</b> &nbsp; Qbar = <b id="dl-qbar">?</b></div>
+  <div class="out" id="dl-msg">Press D or EN to write the first value.</div>
+</div>
+
 <div class="card" style="max-width:760px">
   <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
   <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,562 checks pass in test16.js.</p>
@@ -138,7 +147,7 @@ HALT</textarea>
   <canvas class="view" id="eda-sch" width="920" height="420"></canvas>
 </div>
 
-<p class="sub">Day 11/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
+<p class="sub">Day 12/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
 
 <script src="circuits.js"></script>
 <script src="src/ryuu16.js"></script>
@@ -177,6 +186,24 @@ HALT</textarea>
   }
   for (const id in state) document.getElementById(id).onclick = () => { state[id] ^= 1; render(); };
   render();
+  const dl = { d:0, en:1, latch:createDLatch() };
+  function renderLatch() {
+    for (const k of ["d","en"]) {
+      const el = document.getElementById("dl-" + k);
+      el.textContent = dl[k];
+      el.classList.toggle("on", dl[k] === 1);
+    }
+    try {
+      const r = dl.latch.step(dl.d, dl.en);
+      document.getElementById("dl-q").textContent = r.q;
+      document.getElementById("dl-qbar").textContent = r.qbar;
+      document.getElementById("dl-msg").textContent = dl.en ? "EN=1, Q follows D." : "EN=0, Q holds while D changes.";
+    } catch (e) {
+      document.getElementById("dl-msg").textContent = e.message;
+    }
+  }
+  document.getElementById("dl-d").onclick = () => { dl.d ^= 1; renderLatch(); };
+  document.getElementById("dl-en").onclick = () => { dl.en ^= 1; renderLatch(); };
 </script>
 
 <script>
