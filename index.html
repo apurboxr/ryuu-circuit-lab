@@ -64,6 +64,15 @@
   <div class="out" id="dl-msg">Press D or EN to write the first value.</div>
 </div>
 
+<div class="card">
+  <h2>4 Bit Register (20 NAND gates)</h2>
+  <p class="sub">Four gated D latches share one enable. Write once with EN=1, then EN=0 holds the value while data changes. Power up state is unknown. 1537 checks pass in test-register4.js. Latch level storage for 4 bits, present Ryuu16 registers, RAM, ROM and cache are still simulator models.</p>
+  <div>DATA <span id="rg-data"></span></div>
+  <button class="bit" id="rg-en">1</button> EN
+  <div class="out">Q = <b id="rg-q">????</b> &nbsp; <span id="rg-dec"></span></div>
+  <div class="out" id="rg-msg">Press a data bit or EN to write the first value.</div>
+</div>
+
 <div class="card" style="max-width:760px">
   <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
   <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,562 checks pass in test16.js.</p>
@@ -147,7 +156,7 @@ HALT</textarea>
   <canvas class="view" id="eda-sch" width="920" height="420"></canvas>
 </div>
 
-<p class="sub">Day 12/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
+<p class="sub">Day 13/1000 building with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
 
 <script src="circuits.js"></script>
 <script src="src/ryuu16.js"></script>
@@ -204,6 +213,24 @@ HALT</textarea>
   }
   document.getElementById("dl-d").onclick = () => { dl.d ^= 1; renderLatch(); };
   document.getElementById("dl-en").onclick = () => { dl.en ^= 1; renderLatch(); };
+  const rg = { data:[0,0,0,0], en:1, reg:createRegister4() };
+  for (let i=3;i>=0;i--) { const btn=document.createElement("button"); btn.className="bit"; btn.id=`rg-d${i}`; btn.textContent="0"; btn.onclick=()=>{rg.data[i]^=1;renderRegister();}; document.getElementById("rg-data").appendChild(btn); }
+  function renderRegister() {
+    for (let i=0;i<4;i++){const el=document.getElementById(`rg-d${i}`);el.textContent=rg.data[i];el.classList.toggle("on",rg.data[i]===1);}
+    const enEl = document.getElementById("rg-en");
+    enEl.textContent = rg.en;
+    enEl.classList.toggle("on", rg.en === 1);
+    const data = rg.data.reduce((v,bit,i)=>v+(bit<<i),0);
+    try {
+      const q = rg.reg.step(data, rg.en);
+      document.getElementById("rg-q").textContent = q.toString(2).padStart(4,"0");
+      document.getElementById("rg-dec").textContent = "= " + q;
+      document.getElementById("rg-msg").textContent = rg.en ? "EN=1, Q follows data." : "EN=0, Q holds while data changes.";
+    } catch (e) {
+      document.getElementById("rg-msg").textContent = e.message;
+    }
+  }
+  document.getElementById("rg-en").onclick = () => { rg.en ^= 1; renderRegister(); };
 </script>
 
 <script>

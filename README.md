@@ -10,6 +10,7 @@ An open source NAND circuit project for learning how digital circuits work, buil
 - A **NAND gate** explorer, NAND is one of TapeOut's two primitives (with LATCH), the combinational datapath units are NAND networks, while registers, RAM, ROM and cache storage are behavioural simulator models, stated openly below
 - Live truth tables that update as you flip the inputs
 - A gated **D latch** built from 5 NAND gates, with 29 checks in `test-d-latch.js`. Power up state is unknown, so write once with EN=1 before holding. This is one step toward latch level storage, it does not make the present registers, RAM or ROM NAND circuits
+- A **4 bit register** built from four gated D latches sharing one enable, 20 NAND gates in total, with 1537 checks in `test-register4.js`. Day 13 update. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 4 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
 - Flip the inputs and verify the outputs yourself against the truth table
 - **Ryuu16**, an original 16-bit CPU whose combinational datapath is constructed only from NAND gates, with an assembler and simulator in the page
 
@@ -70,6 +71,7 @@ node test.js
 node test16.js
 node test_eda.js
 node test-d-latch.js
+node test-register4.js
 ```
 
 ## On-chain provenance
@@ -83,7 +85,7 @@ node test-d-latch.js
 
 TapeOut lets builders design real circuits on-chain and own them as Circuit NFTs (Proof of Design). TapeNAND is my public learning ledger: one small circuit at a time, tested honestly, PASS or BROKEN.
 
-Day 12/1000 building with TapeOut.
+Day 13/1000 building with TapeOut.
 
 ## License
 

@@ -69,6 +69,26 @@ function createDLatch() {
   return { step, gateCount: 5 };
 }
 
+// 4 bit register from NAND only: four gated D latches share one enable.
+// Each latch is 5 NAND gates, so the register is 20 NAND gates.
+// Power up state is honestly unknown, so write once with EN=1 before holding.
+// This is latch level storage for 4 bits. It does not make the present
+// Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models.
+function createRegister4() {
+  const bits = [createDLatch(), createDLatch(), createDLatch(), createDLatch()];
+  function step(data, en) {
+    if (!Number.isInteger(data) || data < 0 || data > 15) throw new Error("data must be 0 to 15");
+    bit(en, "en");
+    let q = 0;
+    for (let i = 0; i < 4; i++) {
+      const out = bits[i].step((data >> i) & 1, en);
+      q |= out.q << i;
+    }
+    return q;
+  }
+  return { step, gateCount: bits.reduce((sum, latch) => sum + latch.gateCount, 0) };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch };
+  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch, createRegister4 };
 }
