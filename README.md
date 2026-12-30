@@ -85,7 +85,7 @@ node test-register4.js
 
 TapeOut lets builders design real circuits on-chain and own them as Circuit NFTs (Proof of Design). TapeNAND is my public learning ledger: one small circuit at a time, tested honestly, PASS or BROKEN.
 
-Day 13/1000 building with TapeOut.
+Day 14/1000 building with TapeOut.
 
 ## License
 
