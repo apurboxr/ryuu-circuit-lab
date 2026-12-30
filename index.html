@@ -74,6 +74,17 @@
 </div>
 
 <div class="card" style="max-width:760px">
+  <h2>8 Bit Register (40 NAND gates)</h2>
+  <p class="sub">Eight gated D latches share one enable. Toggle the data bits yourself. Write once with EN=1, then set EN=0 and change the data, Q holds the old value. Power up state is unknown. 393,217 exhaustive checks pass in test-register8.js, every start value, every data value, both EN values. Latch level storage for 8 bits, present Ryuu16 registers, RAM, ROM and cache are still simulator models.</p>
+  <div>DATA <span id="rg8-data"></span></div>
+  <button class="bit" id="rg8-en">1</button> EN
+  <button class="act ghost" id="rg8-clear">Clear data</button>
+  <button class="act ghost" id="rg8-all">Set all data</button>
+  <div class="out">Q = <b id="rg8-q">????????</b> &nbsp; <span id="rg8-dec"></span></div>
+  <div class="out" id="rg8-msg">Press a data bit or EN to write the first value.</div>
+</div>
+
+<div class="card" style="max-width:760px">
   <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
   <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,562 checks pass in test16.js.</p>
   <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
@@ -231,6 +242,26 @@ HALT</textarea>
     }
   }
   document.getElementById("rg-en").onclick = () => { rg.en ^= 1; renderRegister(); };
+  const rg8 = { data:[0,0,0,0,0,0,0,0], en:1, reg:createRegister8() };
+  for (let i=7;i>=0;i--) { const btn=document.createElement("button"); btn.className="bit"; btn.id=`rg8-d${i}`; btn.textContent="0"; btn.setAttribute("aria-label", "data bit " + i); btn.onclick=()=>{rg8.data[i]^=1;renderRegister8();}; document.getElementById("rg8-data").appendChild(btn); }
+  function renderRegister8() {
+    for (let i=0;i<8;i++){const el=document.getElementById(`rg8-d${i}`);el.textContent=rg8.data[i];el.classList.toggle("on",rg8.data[i]===1);}
+    const enEl = document.getElementById("rg8-en");
+    enEl.textContent = rg8.en;
+    enEl.classList.toggle("on", rg8.en === 1);
+    const data = rg8.data.reduce((v,bit,i)=>v+(bit<<i),0);
+    try {
+      const q = rg8.reg.step(data, rg8.en);
+      document.getElementById("rg8-q").textContent = q.toString(2).padStart(8,"0");
+      document.getElementById("rg8-dec").textContent = "= " + q + " decimal, 0x" + q.toString(16).toUpperCase().padStart(2,"0") + " hex, data now " + data;
+      document.getElementById("rg8-msg").textContent = rg8.en ? "EN=1, Q follows data." : "EN=0, Q holds " + q + " while data changes. Flip EN back to 1 to write the new data.";
+    } catch (e) {
+      document.getElementById("rg8-msg").textContent = e.message;
+    }
+  }
+  document.getElementById("rg8-en").onclick = () => { rg8.en ^= 1; renderRegister8(); };
+  document.getElementById("rg8-clear").onclick = () => { rg8.data.fill(0); renderRegister8(); };
+  document.getElementById("rg8-all").onclick = () => { rg8.data.fill(1); renderRegister8(); };
 </script>
 
 <script>

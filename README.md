@@ -10,9 +10,80 @@ An open source NAND circuit project for learning how digital circuits work, buil
 - A **NAND gate** explorer, NAND is one of TapeOut's two primitives (with LATCH), the combinational datapath units are NAND networks, while registers, RAM, ROM and cache storage are behavioural simulator models, stated openly below
 - Live truth tables that update as you flip the inputs
 - A gated **D latch** built from 5 NAND gates, with 29 checks in `test-d-latch.js`. Power up state is unknown, so write once with EN=1 before holding. This is one step toward latch level storage, it does not make the present registers, RAM or ROM NAND circuits
-- A **4 bit register** built from four gated D latches sharing one enable, 20 NAND gates in total, with 1537 checks in `test-register4.js`. Day 13 update. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 4 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
-- Flip the inputs and verify the outputs yourself against the truth table
+- A **4 bit register** built from four gated D latches sharing one enable, 20 NAND gates in total, with 1,537 checks in `test-register4.js`. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 4 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
+- An **8 bit register** built from eight gated D latches sharing one enable, 40 NAND gates in total, with 393,217 exhaustive checks in `test-register8.js`. Every start value, every data value and both EN values are tested. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 8 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
+- Flip the inputs and verify the outputs yourself against the truth table, including the 8 bit register data toggles and EN hold in the live demo page
 - **Ryuu16**, an original 16-bit CPU whose combinational datapath is constructed only from NAND gates, with an assembler and simulator in the page
+
+## Proof, not promises
+
+Every number below comes from a test file in this repository. Run the
+commands in the Run it section and compare the output yourself.
+
+| Circuit | Built from | NAND gates | Proof |
+|---|---|---:|---|
+| Gated D latch | NAND only | 5 | 29 checks, 0 fail, `node test-d-latch.js` |
+| 4 bit register | 4 gated D latches, one shared EN | 20 | 1,537 checks, 0 fail, exhaustive start, data and EN, `node test-register4.js` |
+| 8 bit register | 8 gated D latches, one shared EN | 40 | 393,217 checks, 0 fail, exhaustive 256 start values x 256 data values x 2 EN values, plus power up rejection, `node test-register8.js` |
+| Ripple adder 16 | NAND network | 160, depth 36 | included in 346,562 checks, 0 failures, `node test16.js` |
+| Carry lookahead adder 16 | NAND network | 2,200, depth 22 | included in 346,562 checks, 0 failures, `node test16.js` |
+| Multiplier 16x16 | NAND network | 5,312, depth 88 | exhaustive 8 bit multiplier, all 65,536 products, inside `node test16.js` |
+| Divider 16/16 | NAND network | 4,254, depth 613 | included in 346,562 checks, 0 failures, `node test16.js` |
+| Barrel shifter | NAND network | 256, depth 9 | included in 346,562 checks, 0 failures, `node test16.js` |
+| ALU, 16 operations | NAND network | 12,571 measured | exhaustive 4 bit ALU over all 16 operations, inside `node test16.js` |
+| EDA workbench | simulator, schematic, exports, fault simulation | measured per unit | 389 checks, 0 failures, `node test_eda.js` |
+
+Exhaustive means every input combination in the stated space is run, not
+sampled. For the 8 bit register that space is 131,072 scenarios, and each
+scenario checks the first write, the write or hold step and the 40 gate
+count, which gives 393,216 checks, plus one power up rejection check.
+
+Honest limits, stated plainly. The 8 bit register is latch level storage,
+not an edge triggered flip flop register file. Power up state is unknown,
+so write once with EN=1 before holding. Present Ryuu16 registers, RAM, ROM
+and cache storage are behavioural simulator models, not NAND latch
+circuits. Control decode in the simulator is behavioural, the datapath
+units it selects are NAND networks. Timing uses an assumed NAND delay,
+not silicon measurement. There is no pipelined variant and no formal
+equivalence proof.
+
+## Architecture
+
+```text
+NAND primitive
+  |
+  +-- NOT, AND, OR, XOR
+  |     |
+  |     +-- half adder, full adder, 4 bit adder
+  |     +-- Ryuu16 combinational datapath
+  |           ALU, ripple and CLA adders, multiplier, divider, shifter
+  |
+  +-- gated D latch, 5 NAND gates
+        |
+        +-- 4 bit register, 20 NAND gates, one shared EN
+        +-- 8 bit register, 40 NAND gates, one shared EN
+
+Ryuu16 simulator around the datapath
+  assembler, 32 opcodes plus EXT forms, interrupts, UART model,
+  instruction cache model, trace, VCD export
+
+EDA workbench around Ryuu16
+  logic simulator, waveform, gate schematic from recorded netlist,
+  Verilog, BLIF and JSON netlist export, timing depth report,
+  gate level stuck at fault simulation
+
+Live demo page, index.html
+  toggle half adder, full adder, 4 bit adder, D latch,
+  4 bit register and 8 bit register inputs, flip EN to see hold,
+  then run Ryuu16 and the EDA workbench in the same page
+```
+
+Screenshot note. A screenshot of the live demo page, showing the 8 bit
+register holding a value with EN=0 while data differs, belongs here before
+public posting. It is intentionally left as a placeholder in this local
+update so no stale or edited image is presented as proof. The runnable
+page and the test commands above are the proof until that screenshot is
+captured from the current page.
 
 ## Ryuu16 measured specs
 
@@ -72,6 +143,7 @@ node test16.js
 node test_eda.js
 node test-d-latch.js
 node test-register4.js
+node test-register8.js
 ```
 
 ## On-chain provenance
