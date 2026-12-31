@@ -115,6 +115,30 @@ export const CHALLENGES = [
     answer: 1,
     why: 'Ryuu16 is a 16 bit pure NAND datapath with an EDA workbench.\nRyuu16 是 16 位纯 NAND 数据通路，带 EDA 工作台。',
   },
+  {
+    q: 'TapeNAND 8 bit register uses how many NAND gates?\nTapeNAND 8 位寄存器用了几个 NAND 门？',
+    options: ['20', '40', '80'],
+    answer: 1,
+    why: 'Eight gated D latches share one EN signal. Each latch uses 5 NAND gates, so the register uses 40 NAND gates. Proof: 393217 checks pass, 0 fail.\n八个门控 D 锁存器共用一个 EN 信号。每个锁存器用 5 个 NAND 门，所以寄存器一共用 40 个 NAND 门。证明是 393217 次检查通过，0 失败。',
+  },
+  {
+    q: 'When EN is 0 in the TapeNAND register, what happens?\nTapeNAND 寄存器的 EN 是 0 时会怎样？',
+    options: ['It holds the old value', 'It clears to zero', 'It counts up'],
+    answer: 0,
+    why: 'EN 1 writes the new value. EN 0 holds the old value while the data input changes.\nEN 是 1 时写入新值。EN 是 0 时保持旧值，数据输入变化也不会改掉它。',
+  },
+  {
+    q: 'TapeNAND 8 bit counter uses how many NAND gates?\nTapeNAND 8 位计数器用了几个 NAND 门？',
+    options: ['64', '128', '164'],
+    answer: 2,
+    why: 'The counter uses 164 NAND gates in total. Register 40, incrementer 64, load mux 57, enable OR 3. Proof: 1283 checks pass, 0 fail.\n计数器一共用 164 个 NAND 门。寄存器 40 个，加一器 64 个，加载选择器 57 个，使能或门 3 个。证明是 1283 次检查通过，0 失败。',
+  },
+  {
+    q: 'After 255, the TapeNAND 8 bit counter goes to?\nTapeNAND 8 位计数器到 255 后会变成几？',
+    options: ['0', '256', '255 forever'],
+    answer: 0,
+    why: 'The full cycle was tested from 0 through 255 and back to 0. Power up state is unknown, so load once first.\n已经测试完整循环，从 0 到 255，再回到 0。上电状态未知，所以要先加载一次。',
+  },
 ];
 
 // Deterministic day key in UTC+8, matching the docs example timezone.
@@ -134,9 +158,9 @@ function welcomeText(user) {
     `Hi ${name}. I am TapeNAND. One tap is enough.`,
     '你好，我是 TapeNAND。点一个按钮就可以开始。',
     '',
-    'Daily Challenge 每日挑战',
+    'Daily Challenge 每日挑战, one small NAND question every day, with register and counter proof inside',
     'Learn NAND 学习 NAND',
-    'See Circuit 看电路',
+    'See Circuit 看电路, 8 bit register and 8 bit counter proof included',
   ].join('\n');
 }
 
@@ -209,10 +233,16 @@ function replyCircuit(b) {
       'TapeNAND, formerly Ryuu Circuit Lab.',
       'A 16 bit pure NAND datapath, Ryuu16, with an EDA workbench.',
       '346562 checks, 0 failures. 389 EDA checks, 0 failures.',
+      '8 bit register: eight gated D latches share one EN signal, 40 NAND gates, 393217 checks pass, 0 fail.',
+      '8 bit counter: 164 NAND gates, 1283 checks pass, 0 fail. Load, count, hold, and wrap from 255 back to 0. Power up state is unknown, so load once first.',
+      'Honest limit: Ryuu16 program counter, registers, RAM, ROM and cache are still simulator models.',
       '',
       'TapeNAND，原 Ryuu Circuit Lab。',
       '16 位纯 NAND 数据通路 Ryuu16，带 EDA 工作台。',
       '346562 次检查，0 失败。389 次 EDA 检查，0 失败。',
+      '8 位寄存器，八个门控 D 锁存器共用一个 EN 信号，一共 40 个 NAND 门，393217 次检查通过，0 失败。',
+      '8 位计数器，一共 164 个 NAND 门，1283 次检查通过，0 失败。可以加载，计数，保持，并从 255 回到 0。上电状态未知，所以要先加载一次。',
+      '诚实说明，Ryuu16 的程序计数器，寄存器，RAM，ROM 和缓存仍然是模拟器模型。',
       '',
       `TapeGit: ${TAPEGIT}`,
       `GitHub: ${GITHUB}`,
@@ -221,6 +251,8 @@ function replyCircuit(b) {
       ['Circuit', '36.2.101 on X Layer'],
       ['Datapath', '16 bit pure NAND'],
       ['Tests', '346562 checks, 0 failures'],
+      ['Register', '8 bit, 40 NAND gates, 393217 checks pass'],
+      ['Counter', '8 bit, 164 NAND gates, 1283 checks pass'],
     ],
     buttons: [
       [

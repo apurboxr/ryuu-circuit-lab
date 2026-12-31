@@ -85,6 +85,16 @@
 </div>
 
 <div class="card" style="max-width:760px">
+  <h2>8 Bit Counter (164 NAND gates)</h2>
+  <p class="sub">The 8 bit register learned to count. Load a value, count up by one, hold, and wrap from 255 back to 0. Power up state is unknown, so load once first. 1,283 checks pass in test-counter8.js. Latch level counting for 8 bits, present Ryuu16 program counter, registers, RAM, ROM and cache are still simulator models.</p>
+  <button class="act" id="ct-load">Load 0</button>
+  <button class="act" id="ct-count">Count +1</button>
+  <button class="act ghost" id="ct-hold">Hold</button>
+  <div class="out">Q = <b id="ct-q">????????</b> &nbsp; <span id="ct-dec"></span></div>
+  <div class="out" id="ct-msg">Load once first, power up state is unknown.</div>
+</div>
+
+<div class="card" style="max-width:760px">
   <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
   <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,562 checks pass in test16.js.</p>
   <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
@@ -262,6 +272,19 @@ HALT</textarea>
   document.getElementById("rg8-en").onclick = () => { rg8.en ^= 1; renderRegister8(); };
   document.getElementById("rg8-clear").onclick = () => { rg8.data.fill(0); renderRegister8(); };
   document.getElementById("rg8-all").onclick = () => { rg8.data.fill(1); renderRegister8(); };
+
+  const ct = createCounter8();
+  function renderCounter(load, count, data, msg) {
+    try {
+      const q = ct.step(load, count, data);
+      document.getElementById("ct-q").textContent = q.toString(2).padStart(8,"0");
+      document.getElementById("ct-dec").textContent = "= " + q + " decimal, 0x" + q.toString(16).toUpperCase().padStart(2,"0") + " hex";
+      document.getElementById("ct-msg").textContent = msg;
+    } catch (e) { document.getElementById("ct-msg").textContent = e.message; }
+  }
+  document.getElementById("ct-load").onclick = () => renderCounter(1, 0, 0, "Loaded 0. Now count.");
+  document.getElementById("ct-count").onclick = () => renderCounter(0, 1, 0, "Counted up by one. 255 wraps back to 0.");
+  document.getElementById("ct-hold").onclick = () => renderCounter(0, 0, 255, "Hold. Q stays while data is ignored.");
 </script>
 
 <script>

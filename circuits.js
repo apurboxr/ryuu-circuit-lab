@@ -109,6 +109,41 @@ function createRegister8() {
   return { step, gateCount: bits.reduce((sum, latch) => sum + latch.gateCount, 0) };
 }
 
+// 8 bit counter from NAND only: the 8 bit register (40 NAND) holds Q, an
+// incrementer adds one with XOR and carry AND per bit (64 NAND), a load mux
+// chooses load data or Q plus one (57 NAND including one shared NOT), and
+// one OR gate (3 NAND) enables the register on load or count.
+// Total structural gate count: 164 NAND gates. Load has priority over count.
+// Power up state is unknown, so load once before counting or holding.
+// This is latch level counting for 8 bits. It does not make the present
+// Ryuu16 program counter, registers, RAM, ROM or cache NAND circuits.
+function createCounter8() {
+  const reg = createRegister8();
+  let q = null;
+  function step(load, count, data) {
+    bit(load, "load");
+    bit(count, "count");
+    if (!Number.isInteger(data) || data < 0 || data > 255) throw new Error("data must be 0 to 255");
+    if (q === null && load !== 1) throw new Error("load once first, power up state is unknown");
+    let inc = 0;
+    let carry = 1;
+    for (let i = 0; i < 8; i++) {
+      const qb = q === null ? 0 : (q >> i) & 1;
+      if (XOR(qb, carry)) inc |= 1 << i;
+      carry = AND(qb, carry);
+    }
+    const notLoad = NOT(load);
+    let nextData = 0;
+    for (let i = 0; i < 8; i++) {
+      const bitOut = OR(AND((data >> i) & 1, load), AND((inc >> i) & 1, notLoad));
+      if (bitOut) nextData |= 1 << i;
+    }
+    q = reg.step(nextData, OR(load, count));
+    return q;
+  }
+  return { step, gateCount: 164 };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch, createRegister4, createRegister8 };
+  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch, createRegister4, createRegister8, createCounter8 };
 }
