@@ -1,4 +1,4 @@
-// Ryuu16 — original 16-bit pure-NAND datapath CPU for TapeNAND, formerly Ryuu Circuit Lab.
+// Ryuu16, original 16 bit pure NAND datapath with simulator for TapeNAND, formerly Ryuu Circuit Lab.
 // Combinational units are constructed only from NAND gates. Gate count and
 // logic depth are measured from the constructed network. Registers, RAM, ROM
 // and cache storage are behavioural simulator models, not NAND latch claims.
