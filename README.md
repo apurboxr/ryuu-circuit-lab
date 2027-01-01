@@ -7,8 +7,8 @@ An open source NAND circuit project for learning how digital circuits work, buil
 ## What it does
 
 - Interactive **half adder**, **full adder** and **4 bit adder** built from basic logic gates
-- A **NAND gate** explorer, NAND is one of TapeOut's two primitives (with LATCH), the combinational datapath units are NAND networks, while registers, RAM, ROM and cache storage are behavioural simulator models, stated openly below
-- Live truth tables that update as you flip the inputs
+- A **NAND based adder** explorer, NAND is one of TapeOut's two primitives (with LATCH), the combinational datapath units are NAND networks, while registers, RAM, ROM and cache storage are behavioural simulator models, stated openly below
+- A full adder live truth table that updates as you flip the inputs
 - A gated **D latch** built from 5 NAND gates, with 29 checks in `test-d-latch.js`. Power up state is unknown, so write once with EN=1 before holding. This is one step toward latch level storage, it does not make the present registers, RAM or ROM NAND circuits
 - A **4 bit register** built from four gated D latches sharing one enable, 20 NAND gates in total, with 1,537 checks in `test-register4.js`. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 4 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
 - An **8 bit register** built from eight gated D latches sharing one enable, 40 NAND gates in total, with 393,217 exhaustive checks in `test-register8.js`. Every start value, every data value and both EN values are tested. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 8 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
