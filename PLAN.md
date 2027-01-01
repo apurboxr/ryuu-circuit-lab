@@ -1,64 +1,70 @@
-# TapeNAND, Plan to exceed TapeForge v2.0
+# TapeNAND plan
 
-Formerly Ryuu Circuit Lab. Same project, same circuit, new name chosen 2026-12-27. Ryuu16 stays as the inner datapath name.
+Formerly Ryuu Circuit Lab. Same project, same circuit. Ryuu16 stays as the
+inner datapath name.
 
-Date: 2026-12-26, updated 2026-12-29. Status: Ryuu16, EDA workbench, the first audit fixes and the second full end-to-end audit pass (EXT ops, far branches, IRQ queue and mask, UART status, stack bounds, assembler errors) were pushed to TapeGit and synced to GitHub on 2026-12-26 with Apurbo approval. A fresh audit on 2026-12-27 fixed run(0), negative binary numbers, IRQ reset and overflow state, large UART text, EDA input validation and stale day and count text. That pass was pushed to TapeGit as commit 7642247 and synced to GitHub on 2026-12-27. The project was renamed TapeNAND on 2026-12-27, formerly Ryuu Circuit Lab, same project and same circuit.
-Provenance: Circuit 36, Genesis CPU X #101, X Layer, tape://36.2.101.tape. The 0.08 OKB container fee was paid once on 2026-12-25 and must never be paid again for this circuit.
-Original design. No TapeForge code copied; only its published headline specs are
-used as the bar to beat.
+Building for 1000 days with TapeOut.
 
-## The bar (verified 2026-12-26 by running its public test suite)
+Provenance: Circuit 36, Genesis CPU X #101, X Layer, tape://36.2.101.tape.
+The one time container fee was paid once and must never be paid again for
+this circuit.
 
-- Claimed pure NAND 8-bit CPU, dual ALU (ripple 913 NAND / depth 50, CLA 955 / depth 46)
-- 16 opcodes, 256-byte RAM and ROM, assembler, waveform, netlist, timing, fault
-- 5,735 checks passing
+Original design. No outside project code copied and no outside project name
+used as a target here. Every number claimed in public must be test backed
+first.
 
-## TapeNAND target specs (every number below must be test backed before it is claimed)
+## Current state
 
-| Spec | TapeForge v2.0 | TapeNAND target |
-|---|---|---|
-| Datapath width | 8 bit | 16 bit |
-| Opcodes | 16 | 32 |
-| RAM | 256 B | 65,536 x 16-bit words |
-| ROM | 256 B | 65,536 x 16-bit words |
-| Hardware multiply | in ALU | 16x16 to 32-bit unit |
-| Hardware divide | not headline | 16/16 quotient + remainder unit |
-| Barrel shifter | not headline | SHL / SHR / SAR / ROL by 0 to 15 |
-| Interrupts | not headline | maskable IRQ + vector + IRET |
-| UART | not headline | port IN/OUT, TX/RX/status |
-| Instruction cache | not headline | direct mapped, 256 lines, hit/miss stats |
-| Tests | 5,735 checks | exhaustive subcircuit tests, target over 100,000 checks |
+- Ryuu16 is a 16 bit pure NAND datapath with an EDA workbench and a
+  simulator around it. It is not a pure NAND CPU.
+- Combinational datapath units are NAND networks: ALU with 16 operations,
+  ripple and carry lookahead adders, 16x16 multiplier, 16/16 divider and
+  barrel shifter, with gate count and logic depth measured from the
+  constructed gates.
+- Simulator features: assembler, 32 opcodes plus EXT forms, queued maskable
+  interrupts, UART model, timer port, direct mapped instruction cache model,
+  execution trace, VCD export and netlist export.
+- EDA workbench: logic simulator, waveform, gate schematic from the recorded
+  netlist, Verilog, BLIF and JSON export, timing depth report and gate level
+  stuck at fault simulation. Fault coverage includes the honest low alu4
+  result, 990/2686 = 36.86 percent with 48 vectors.
+- Latch level storage done and test backed: gated D latch, 5 NAND gates,
+  29 checks. 4 bit register, 20 NAND gates, 1,537 checks. 8 bit register,
+  40 NAND gates, 393,217 checks. 8 bit counter, 164 NAND gates, 1,283
+  checks. Register file with four 8 bit registers and one shared 2 bit
+  address, 314 NAND gates, 27,058 checks.
+- Power up state for latch level storage is unknown, so write or load once
+  first. This limit is stated in README, the demo page and the bot.
+- TapeTape service bot is live on the official service list, code
+  36.2.101.tape, with daily challenge, NAND lessons and circuit proof in
+  English and Chinese.
 
 ## Honesty rules
 
-- Combinational datapath (ALU, multiplier, divider, shifter, adders) is built
-  only from NAND gates, with gate count and logic depth measured from the
-  constructed gate network, not estimated.
-- Registers, RAM, ROM and cache storage are behavioural models in the
-  simulator. They are not claimed as NAND latch circuits. A latch level
-  register file is future work.
+- Combinational datapath is built only from NAND gates, with gate count and
+  logic depth measured from the constructed gate network, not estimated.
+- Registers, RAM, ROM and cache storage in Ryuu16 are behavioural simulator
+  models. They are not claimed as NAND latch circuits. The separate latch
+  level register file does not change that limit.
 - Control decode in the simulator is behavioural. The datapath units it
   selects are NAND networks.
-- No spec is written into README until a test in test16.js proves it.
+- Timing uses an assumed NAND delay, not silicon measurement.
+- No spec is written into README until a test proves it.
+- Public wording says pure NAND datapath, not pure NAND CPU.
 
-## Phases
+## Next work, in serial order
 
-1. NAND core with gate counting, depth tracking and optional netlist recording.
-2. Adders: ripple and carry lookahead, both widths, exhaustive tests.
-3. 16-bit ALU: 16 operations, flags Z N C V.
-4. Multiplier and divider units, exhaustive small width plus structured
-   16-bit tests.
-5. CPU: 8 registers, PC, SP, flags, stack, call/return, interrupts, UART,
-   timer port, instruction cache with stats, execution trace and VCD export.
-6. Assembler: labels, comments, hex immediates, memory operands.
-7. Fault injection: gate level stuck-at coverage in EDA workbench. The older output bit sample in test16.js is not gate level coverage.
-8. UI panel in index.html: assemble, run, step, registers, UART output, specs.
-9. README update with measured numbers only.
-
-## Remaining after this pass
-
-- Latch level register file and RAM from NAND/LATCH primitives. First step done Day 12: gated D latch from 5 NAND gates, 29 checks pass. Second step done Day 13: 4 bit register from four gated D latches sharing one enable, 20 NAND gates, 1537 checks pass, power up unknown, write once with EN=1 before holding. Present Ryuu16 registers, RAM, ROM and cache remain behavioural simulator models. Next step is a wider register and then a small register file, each test backed before claiming.
-- Pipelined variant with hazard handling.
-- Formal equivalence proof against a reference model.
-- Post with big detailed caption: full details, specs, proof links and test results, never a short caption. Day count and video choice need Apurbo confirmation.
-- Caption must say pure NAND datapath, not pure NAND CPU, unless the behavioural storage limit is stated in the same post.
+1. One Bit Memory School series: one simple lesson at a time, NAND, latch,
+   register, counter, register file, each explained for a new viewer first
+   and proof second.
+2. Live proof page improvements so a visitor can write, read, count and hold
+   with their own hands and see the proof numbers beside the demo.
+3. Wider latch level storage only when test backed, then a small RAM step
+   from NAND and LATCH primitives if the proof stays clean.
+4. Better fault vectors for alu4, with the coverage number updated honestly
+   whether it rises or not.
+5. Pipelined variant with hazard handling, only after the present simulator
+   limits stay clear in public wording.
+6. Formal equivalence proof against a reference model.
+7. Public posts with big detailed captions: simple explanation first, then
+   specs, proof links and test results, in TapeNAND own angle.

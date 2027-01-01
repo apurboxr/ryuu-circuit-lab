@@ -65,7 +65,7 @@ export const CHALLENGES = [
     q: 'How many NAND gates make an XOR gate?\n用几个 NAND 可以做一个 XOR？',
     options: ['3', '4', '6'],
     answer: 1,
-    why: 'The classic XOR from NAND uses four gates.\n经典做法用四个 NAND 做 XOR。',
+    why: 'The classic XOR construction from NAND uses four gates. This lesson teaches that classic form.\n经典 XOR 做法用四个 NAND 门。这一课讲的就是经典做法。',
   },
   {
     q: 'A half adder sum output is which gate?\n半加器的和输出是哪种门？',
@@ -139,6 +139,18 @@ export const CHALLENGES = [
     answer: 0,
     why: 'The full cycle was tested from 0 through 255 and back to 0. Power up state is unknown, so load once first.\n已经测试完整循环，从 0 到 255，再回到 0。上电状态未知，所以要先加载一次。',
   },
+  {
+    q: 'TapeNAND register file has how many 8 bit registers?\nTapeNAND 寄存器文件有几个 8 位寄存器？',
+    options: ['2', '4', '8'],
+    answer: 1,
+    why: 'Four 8 bit registers share one 2 bit address. The register file uses 314 NAND gates. Proof: 27058 checks pass, 0 fail.\n四个 8 位寄存器共用一个 2 位地址。寄存器文件一共用 314 个 NAND 门。证明是 27058 次检查通过，0 失败。',
+  },
+  {
+    q: 'Writing one TapeNAND register file register changes the other three?\n写入 TapeNAND 寄存器文件的一个寄存器，会改变另外三个吗？',
+    options: ['Yes', 'No'],
+    answer: 1,
+    why: 'No. The address chooses one register to write. The other three keep their values, and the test reads them back after every step.\n不会。地址只选择一个寄存器写入，另外三个保持原值，测试每一步都会把它们读回来检查。',
+  },
 ];
 
 // Deterministic day key in UTC+8, matching the docs example timezone.
@@ -158,9 +170,9 @@ function welcomeText(user) {
     `Hi ${name}. I am TapeNAND. One tap is enough.`,
     '你好，我是 TapeNAND。点一个按钮就可以开始。',
     '',
-    'Daily Challenge 每日挑战, one small NAND question every day, with register and counter proof inside',
+    'Daily Challenge 每日挑战, one small NAND question every day, with register, counter and register file proof inside',
     'Learn NAND 学习 NAND',
-    'See Circuit 看电路, 8 bit register and 8 bit counter proof included',
+    'See Circuit 看电路, 8 bit register, counter and register file proof included',
   ].join('\n');
 }
 
@@ -217,9 +229,12 @@ const LESSONS = {
   xor: [
     'Build XOR from NAND 用 NAND 做 XOR',
     '',
+    'Classic construction 经典做法:',
     'D = NAND(A, B)',
     'XOR = NAND(NAND(A, D), NAND(B, D))',
-    'Four gates total. 一共四个门。',
+    'Four gates total in this classic form. 经典做法一共四个门。',
+    'Note: the demo code in circuits.js uses an equivalent form with more NAND calls, so its half adder and counter gate counts count that code form, not this classic form.',
+    '说明：circuits.js 演示代码用的是等价但调用更多的写法，所以半加器和计数器的门数按代码写法计算，不按经典写法计算。',
     '',
     'XOR is 1 only when A and B differ.',
     'XOR 只在 A 和 B 不同时是 1。',
@@ -235,6 +250,7 @@ function replyCircuit(b) {
       '346562 checks, 0 failures. 389 EDA checks, 0 failures.',
       '8 bit register: eight gated D latches share one EN signal, 40 NAND gates, 393217 checks pass, 0 fail.',
       '8 bit counter: 164 NAND gates, 1283 checks pass, 0 fail. Load, count, hold, and wrap from 255 back to 0. Power up state is unknown, so load once first.',
+      'Register file: four 8 bit registers share one 2 bit address, 314 NAND gates, 27058 checks pass, 0 fail. Writing one register does not change the other three. Power up state is unknown, so write each register once first.',
       'Honest limit: Ryuu16 program counter, registers, RAM, ROM and cache are still simulator models.',
       '',
       'TapeNAND，原 Ryuu Circuit Lab。',
@@ -242,6 +258,7 @@ function replyCircuit(b) {
       '346562 次检查，0 失败。389 次 EDA 检查，0 失败。',
       '8 位寄存器，八个门控 D 锁存器共用一个 EN 信号，一共 40 个 NAND 门，393217 次检查通过，0 失败。',
       '8 位计数器，一共 164 个 NAND 门，1283 次检查通过，0 失败。可以加载，计数，保持，并从 255 回到 0。上电状态未知，所以要先加载一次。',
+      '寄存器文件，四个 8 位寄存器共用一个 2 位地址，一共 314 个 NAND 门，27058 次检查通过，0 失败。写入一个寄存器不会改变另外三个。上电状态未知，所以每个寄存器要先写入一次。',
       '诚实说明，Ryuu16 的程序计数器，寄存器，RAM，ROM 和缓存仍然是模拟器模型。',
       '',
       `TapeGit: ${TAPEGIT}`,
@@ -253,6 +270,7 @@ function replyCircuit(b) {
       ['Tests', '346562 checks, 0 failures'],
       ['Register', '8 bit, 40 NAND gates, 393217 checks pass'],
       ['Counter', '8 bit, 164 NAND gates, 1283 checks pass'],
+      ['Register file', '4 x 8 bit, 314 NAND gates, 27058 checks pass'],
     ],
     buttons: [
       [

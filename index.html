@@ -28,7 +28,7 @@
 </head>
 <body>
 <h1>⚡ TapeNAND</h1>
-<p class="sub">Half adder, full adder, 4 bit adder and the Ryuu16 16-bit CPU datapath, built only from NAND gates, TapeOut style. Formerly Ryuu Circuit Lab, same project, same circuit. Flip the inputs, try to break it.</p>
+<p class="sub">Half adder, full adder, 4 bit adder and Ryuu16, a 16 bit pure NAND datapath with a simulator around it, TapeOut style. It is not a pure NAND CPU, because registers, RAM, ROM, cache storage and control decode are behavioural simulator models. Formerly Ryuu Circuit Lab, same project, same circuit. Flip the inputs, try to break it.</p>
 
 <div class="card">
   <h2>Half Adder (8 NAND gate calls in this code)</h2>
@@ -95,8 +95,16 @@
 </div>
 
 <div class="card" style="max-width:760px">
-  <h2>Ryuu16 CPU — 16-bit pure NAND datapath</h2>
-  <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART, instruction cache. Registers and memory are simulator models. 346,562 checks pass in test16.js.</p>
+  <h2>Register File (314 NAND gates)</h2>
+  <p class="sub">Four notebook pages, and each page holds one 8 bit number. A 2 bit address chooses which page to write and read. Writing one page does not change the other three. Power up state is unknown, so write each register once first. 27,058 checks pass in test-register-file.js. Latch level storage, present Ryuu16 registers, RAM, ROM and cache are still simulator models.</p>
+  <button class="act" id="rf-write">Write 5, 254, 255, 0</button>
+  <button class="act ghost" id="rf-read">Read all four</button>
+  <div class="out" id="rf-out">Write the four demo values first.</div>
+</div>
+
+<div class="card" style="max-width:760px">
+  <h2>Ryuu16 simulator, 16 bit pure NAND datapath</h2>
+  <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART model, instruction cache model. Registers, RAM, ROM, cache storage and control decode are simulator models, so this is a pure NAND datapath, not a pure NAND CPU. 346,562 checks pass in test16.js.</p>
   <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
 LDI r2, 1
 LDI r3, 10
@@ -138,7 +146,7 @@ HALT</textarea>
     <div class="panel">
       <h3>Assembler listing and memory</h3>
       <button class="act" id="eda-list">Assemble listing</button>
-      <button class="act ghost" id="eda-reset">Reset CPU</button><br>
+      <button class="act ghost" id="eda-reset">Reset simulator</button><br>
       <label>RAM addr <input type="text" id="eda-addr" value="0" size="6"></label>
       <button class="act ghost" id="eda-peek">Peek RAM</button>
       <pre class="out" id="eda-list-out">Uses the Ryuu16 editor above. Run or Step updates waveform.</pre>
@@ -284,6 +292,18 @@ HALT</textarea>
   }
   document.getElementById("ct-load").onclick = () => renderCounter(1, 0, 0, "Loaded 0. Now count.");
   document.getElementById("ct-count").onclick = () => renderCounter(0, 1, 0, "Counted up by one. 255 wraps back to 0.");
+  const rf = createRegisterFile4x8();
+  const rfVals = [5, 254, 255, 0];
+  document.getElementById("rf-write").onclick = () => {
+    const got = rfVals.map((v, a) => rf.step(a, 1, v));
+    document.getElementById("rf-out").textContent = "Written R0=" + got[0] + " R1=" + got[1] + " R2=" + got[2] + " R3=" + got[3] + ". Now read all four with write off.";
+  };
+  document.getElementById("rf-read").onclick = () => {
+    try {
+      const got = rfVals.map((v, a) => rf.step(a, 0, 123));
+      document.getElementById("rf-out").textContent = "Read back R0=" + got[0] + " R1=" + got[1] + " R2=" + got[2] + " R3=" + got[3] + " while input data was 123 and write was off.";
+    } catch (e) { document.getElementById("rf-out").textContent = e.message; }
+  };
   document.getElementById("ct-hold").onclick = () => renderCounter(0, 0, 255, "Hold. Q stays while data is ignored.");
 </script>
 
@@ -337,7 +357,7 @@ HALT</textarea>
       }).join("\n") +
       "\nlabels " + JSON.stringify(asm.labels);
   } catch(e) { $("eda-list-out").textContent = "Error: " + e.message; } };
-  $("eda-reset").onclick = () => { r16cpu = null; $("eda-list-out").textContent = "CPU reset. Step or run again."; window.edaDrawWave([]); };
+  $("eda-reset").onclick = () => { r16cpu = null; $("eda-list-out").textContent = "Simulator reset. Step or run again."; window.edaDrawWave([]); };
   $("eda-peek").onclick = () => { try {
     if (!r16cpu) r16load();
     const addr = parseVal($("eda-addr").value) & 0xffff;
@@ -367,7 +387,7 @@ HALT</textarea>
   $("eda-fault").onclick = () => {
     $("eda-report-out").textContent = "Running gate level stuck at simulation...";
     setTimeout(() => {
-      const rows = ["fullAdder","multiplier4","cla8"].map(u => RyuuEDA.gateFaultCoverage(u, 48));
+      const rows = ["fullAdder","multiplier4","cla8","alu4"].map(u => RyuuEDA.gateFaultCoverage(u, 48));
       $("eda-report-out").textContent = rows.map(f =>
         f.unit + ": " + f.detected + "/" + f.total + " faults detected = " + f.percent +
         "% (" + f.gates + " gates, " + f.vectors + " vectors)").join("\n") +
@@ -398,7 +418,7 @@ HALT</textarea>
       ctx.fillStyle = "#e8ecf8";
       ctx.fillText(String(s.values[s.values.length - 1]), left + w - 44, y + 12);
     });
-    if (!trace || !trace.length) { ctx.fillStyle = "#9aa7c7"; ctx.fillText("Run or step the CPU to see live waveform", left + 10, 120); }
+    if (!trace || !trace.length) { ctx.fillStyle = "#9aa7c7"; ctx.fillText("Run or step the simulator to see live waveform", left + 10, 120); }
   };
   function drawSchematic() {
     const unit = $("eda-sch-unit").value;

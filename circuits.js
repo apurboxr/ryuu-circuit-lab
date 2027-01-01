@@ -9,6 +9,10 @@ function NAND(a, b) { return (bit(a, "a") & bit(b, "b")) ? 0 : 1; }
 function NOT(a) { return NAND(a, a); }
 function AND(a, b) { return NOT(NAND(a, b)); }
 function OR(a, b) { return NAND(NOT(a), NOT(b)); }
+// Equivalent XOR form used by this demo code: 6 NAND calls in total.
+// The classic textbook construction taught in the bot lesson uses 4 NAND
+// gates. Gate counts in this file count this code form, so changing XOR to
+// the classic form would also change the half adder and counter counts.
 function XOR(a, b) { return AND(OR(a, b), NAND(a, b)); }
 
 // Half adder: adds two bits. This code makes 8 NAND calls:
@@ -144,6 +148,49 @@ function createCounter8() {
   return { step, gateCount: 164 };
 }
 
+// Register file from NAND only: four 8 bit registers share one 2 bit address.
+// Register storage is 4 x 40 = 160 NAND. Address decode is 2 NOT plus 4 AND,
+// which is 10 NAND. Write enable is 4 AND, which is 8 NAND. The read mux is
+// 4 AND plus 3 OR per bit, which is 17 NAND per bit and 136 NAND for 8 bits.
+// Total structural gate count: 314 NAND gates.
+// Power up state is unknown, so write each register once before reading it.
+// This is latch level storage for four 8 bit registers. It does not make the
+// present Ryuu16 registers, RAM, ROM or cache NAND circuits.
+function createRegisterFile4x8() {
+  const regs = [createRegister8(), createRegister8(), createRegister8(), createRegister8()];
+  const written = [false, false, false, false];
+  function decode(addr) {
+    const a0 = addr & 1, a1 = (addr >> 1) & 1;
+    const n0 = NOT(a0), n1 = NOT(a1);
+    return [AND(n1, n0), AND(n1, a0), AND(a1, n0), AND(a1, a0)];
+  }
+  function step(addr, we, data) {
+    if (!Number.isInteger(addr) || addr < 0 || addr > 3) throw new Error("addr must be 0 to 3");
+    bit(we, "we");
+    if (!Number.isInteger(data) || data < 0 || data > 255) throw new Error("data must be 0 to 255");
+    const sel = decode(addr);
+    const q = [0, 0, 0, 0];
+    for (let r = 0; r < 4; r++) {
+      const en = AND(sel[r], we);
+      if (!written[r] && en !== 1) {
+        q[r] = null;
+        continue;
+      }
+      q[r] = regs[r].step(data, en);
+      if (en === 1) written[r] = true;
+    }
+    if (q[addr] === null) throw new Error("write this register once first, power up state is unknown");
+    let out = 0;
+    for (let b = 0; b < 8; b++) {
+      const terms = q.map((v, r) => AND(v === null ? 0 : (v >> b) & 1, sel[r]));
+      const bitOut = OR(OR(terms[0], terms[1]), OR(terms[2], terms[3]));
+      if (bitOut) out |= 1 << b;
+    }
+    return out;
+  }
+  return { step, gateCount: 314 };
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch, createRegister4, createRegister8, createCounter8 };
+  module.exports = { NAND, NOT, AND, OR, XOR, halfAdder, fullAdder, fourBitAdder, createDLatch, createRegister4, createRegister8, createCounter8, createRegisterFile4x8 };
 }
