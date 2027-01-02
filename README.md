@@ -14,6 +14,7 @@ An open source NAND circuit project for learning how digital circuits work, buil
 - An **8 bit register** built from eight gated D latches sharing one enable, 40 NAND gates in total, with 393,217 exhaustive checks in `test-register8.js`. Every start value, every data value and both EN values are tested. Power up state is unknown, so write once with EN=1 before holding, then EN=0 holds the value while data changes. This is latch level storage for 8 bits, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
 - An **8 bit counter** built on that register, 164 NAND gates in total, with 1,283 checks in `test-counter8.js`. Load any value, count up by one, hold, and wrap from 255 back to 0. Load has priority over count. Power up state is unknown, so load once first. This is latch level counting for 8 bits, it does not make the present Ryuu16 program counter, registers, RAM, ROM or cache NAND circuits
 - A **register file** with four 8 bit registers sharing one 2 bit address, 314 NAND gates in total, with 27,058 checks in `test-register-file.js`. The address chooses which register to write and read, and writing one register does not change the other three. Power up state is unknown, so write each register once first. This is latch level storage for four 8 bit registers, it does not make the present Ryuu16 registers, RAM, ROM or cache NAND circuits, they stay simulator models
+- **One Bit Memory School, Lesson 1**, a simple guided lesson where D is the new bit outside, EN is the door and Q is the bit remembered inside. Six steps show write 1, hold while D changes, write 0 and hold again, with 22,598 checks in `test-one-bit-memory-school.js`. Power up state is unknown, so write once first. This is latch level storage for one bit, present Ryuu16 registers, RAM, ROM and cache are still simulator models
 - Flip the inputs and verify the outputs yourself against the truth table, including the 8 bit register data toggles and EN hold in the live demo page
 - **Ryuu16**, an original 16 bit pure NAND datapath with an assembler and simulator in the page. It is not a pure NAND CPU, because registers, RAM, ROM, cache storage and control decode are behavioural simulator models
 
@@ -29,6 +30,7 @@ commands in the Run it section and compare the output yourself.
 | 8 bit register | 8 gated D latches, one shared EN | 40 | 393,217 checks, 0 fail, exhaustive 256 start values x 256 data values x 2 EN values, plus power up rejection, `node test-register8.js` |
 | 8 bit counter | 8 bit register, incrementer, load mux, enable OR | 164 | 1,283 checks, 0 fail, every load value, count, hold, load priority, full 0 to 255 to 0 cycle, plus power up rejection, `node test-counter8.js` |
 | Register file, separate from Ryuu16 | 4 x 8 bit registers, one shared 2 bit address, latch level storage | 314 | 27,058 checks, 0 fail, every value in every register plus 5,000 step model check, `node test-register-file.js` |
+| One Bit Memory School Lesson 1 | Guided D latch lesson, live proof stepper | 5 | 22,598 checks, 0 fail, every D and EN sequence of length 5 after a known start write, plus lesson and bilingual checks, `node test-one-bit-memory-school.js` |
 | Ripple adder 16 | NAND network | 160, depth 36 | included in 346,562 checks, 0 failures, `node test16.js` |
 | Carry lookahead adder 16 | NAND network | 2,200, depth 22 | included in 346,562 checks, 0 failures, `node test16.js` |
 | Multiplier 16x16 | NAND network | 5,312, depth 88 | exhaustive 8 bit multiplier, all 65,536 products, inside `node test16.js` |
@@ -81,6 +83,7 @@ EDA workbench around Ryuu16
 Live demo page, index.html
   toggle half adder, full adder, 4 bit adder, D latch,
   4 bit register, 8 bit register, 8 bit counter and register file inputs, flip EN to see hold,
+  One Bit Memory School Lesson 1 live proof stepper with proof numbers beside it,
   then run Ryuu16 and the EDA workbench in the same page
 ```
 
@@ -156,6 +159,7 @@ node test-register4.js
 node test-register8.js
 node test-counter8.js
 node test-register-file.js
+node test-one-bit-memory-school.js
 ```
 
 ## On-chain provenance

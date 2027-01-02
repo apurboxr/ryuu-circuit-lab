@@ -103,6 +103,30 @@
 </div>
 
 <div class="card" style="max-width:760px">
+  <h2>Live Proof, One Bit Memory School Lesson 1</h2>
+  <p class="sub">一位记忆学校，第 1 课。D is the new bit waiting outside. EN is the door. Q is the bit remembered inside. Door open, Q copies D. Door closed, Q holds its old value even when D changes.</p>
+  <p class="sub">D 是在外面等待的新比特。EN 是门。Q 是里面记住的比特。门打开时，Q 跟随 D。门关上时，就算 D 改变，Q 也保持旧值。</p>
+  <p class="sub">5 NAND gates in total. Power up state is unknown, so write once first. 一共 5 个 NAND 门。上电状态未知，所以要先写入一次。Lesson proof, 22,598 checks pass, 0 fail.</p>
+  <div class="out">D = <b id="lp-d">?</b> &nbsp; EN = <b id="lp-en">?</b> &nbsp; Q = <b id="lp-q">?</b> &nbsp; Qbar = <b id="lp-qbar">?</b></div>
+  <div class="out" id="lp-step">Press Start lesson. 按开始课程。</div>
+  <button class="act" id="lp-next">Start lesson 开始</button>
+  <button class="act ghost" id="lp-reset">Reset 重置</button>
+  <p class="sub">Honest limit. This is latch level storage for one bit. Present Ryuu16 registers, RAM, ROM and cache are still simulator models. 诚实说明。这是一位锁存级存储。现在 Ryuu16 的寄存器，RAM，ROM 和缓存仍然是模拟器模型。</p>
+  <table>
+    <tr><th>Circuit</th><th>NAND gates</th><th>Checks</th></tr>
+    <tr><td>Gated D latch</td><td>5</td><td>29</td></tr>
+    <tr><td>4 bit register</td><td>20</td><td>1,537</td></tr>
+    <tr><td>8 bit register</td><td>40</td><td>393,217</td></tr>
+    <tr><td>8 bit counter</td><td>164</td><td>1,283</td></tr>
+    <tr><td>Register file, 4 x 8 bit</td><td>314</td><td>27,058</td></tr>
+    <tr><td>Ryuu16 datapath</td><td>measured per unit</td><td>346,562</td></tr>
+    <tr><td>EDA workbench</td><td>measured per unit</td><td>389</td></tr>
+    <tr><td>One Bit Memory School Lesson 1</td><td>5</td><td>22,598</td></tr>
+  </table>
+  <p class="sub">Building for 1000 days with TapeOut.</p>
+</div>
+
+<div class="card" style="max-width:760px">
   <h2>Ryuu16 simulator, 16 bit pure NAND datapath</h2>
   <p class="sub">32 opcodes plus EXT forms, hardware multiply and divide, barrel shifter, queued interrupts, UART model, instruction cache model. Registers, RAM, ROM, cache storage and control decode are simulator models, so this is a pure NAND datapath, not a pure NAND CPU. 346,562 checks pass in test16.js.</p>
   <textarea id="r16-src" rows="12" style="width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26315c;border-radius:10px;padding:10px;font-family:monospace">LDI r1, 0
@@ -188,6 +212,7 @@ HALT</textarea>
 <p class="sub">Building for 1000 days with TapeOut · MIT licensed · break it and tell me the verdict: PASS or BROKEN.</p>
 
 <script src="circuits.js"></script>
+<script src="one-bit-memory-school.js"></script>
 <script src="src/ryuu16.js"></script>
 <script src="src/eda.js"></script>
 <script>
@@ -305,6 +330,42 @@ HALT</textarea>
     } catch (e) { document.getElementById("rf-out").textContent = e.message; }
   };
   document.getElementById("ct-hold").onclick = () => renderCounter(0, 0, 255, "Hold. Q stays while data is ignored.");
+</script>
+
+<script>
+  (function () {
+    var api = window.TapeNANDOneBitMemorySchool;
+    var lesson = api.LESSON_1;
+    var memory = api.createOneBitMemory();
+    var index = -1;
+    function reset() {
+      memory = api.createOneBitMemory();
+      index = -1;
+      ["lp-d", "lp-en", "lp-q", "lp-qbar"].forEach(function (id) {
+        document.getElementById(id).textContent = "?";
+      });
+      document.getElementById("lp-step").textContent = "Press Start lesson. 按开始课程。";
+      document.getElementById("lp-next").textContent = "Start lesson 开始";
+    }
+    function next() {
+      if (index >= lesson.steps.length - 1) { reset(); return; }
+      index++;
+      var step = lesson.steps[index];
+      var out = memory.step(step.d, step.en);
+      document.getElementById("lp-d").textContent = step.d;
+      document.getElementById("lp-en").textContent = step.en;
+      document.getElementById("lp-q").textContent = out.q;
+      document.getElementById("lp-qbar").textContent = out.qbar;
+      document.getElementById("lp-step").innerHTML =
+        "<strong>Step " + (index + 1) + " of " + lesson.steps.length + ". " +
+        step.titleEn + "。" + step.titleZh + "。</strong><br>" +
+        step.explainEn + "<br>" + step.explainZh;
+      document.getElementById("lp-next").textContent =
+        index >= lesson.steps.length - 1 ? "Start again 再来一次" : "Next step 下一步";
+    }
+    document.getElementById("lp-next").onclick = next;
+    document.getElementById("lp-reset").onclick = reset;
+  })();
 </script>
 
 <script>

@@ -33,6 +33,10 @@ first.
   40 NAND gates, 393,217 checks. 8 bit counter, 164 NAND gates, 1,283
   checks. Register file with four 8 bit registers and one shared 2 bit
   address, 314 NAND gates, 27,058 checks.
+- One Bit Memory School Lesson 1 done: a guided six step lesson on the gated
+  D latch, D outside, EN the door, Q inside, 5 NAND gates, 22,598 checks,
+  with a live proof stepper and proof table on the demo page. Power up state
+  is unknown, so write once first. Latch level storage for one bit only.
 - Power up state for latch level storage is unknown, so write or load once
   first. This limit is stated in README, the demo page and the bot.
 - TapeTape service bot is live on the official service list, code
@@ -54,11 +58,12 @@ first.
 
 ## Next work, in serial order
 
-1. One Bit Memory School series: one simple lesson at a time, NAND, latch,
-   register, counter, register file, each explained for a new viewer first
-   and proof second.
+1. One Bit Memory School Lesson 2 next: one simple lesson at a time, NAND,
+   latch, register, counter, register file, each explained for a new viewer
+   first and proof second. Lesson 1 is done, see current state above.
 2. Live proof page improvements so a visitor can write, read, count and hold
-   with their own hands and see the proof numbers beside the demo.
+   with their own hands and see the proof numbers beside the demo. The
+   Lesson 1 stepper and proof table are the first step.
 3. Wider latch level storage only when test backed, then a small RAM step
    from NAND and LATCH primitives if the proof stays clean.
 4. Better fault vectors for alu4, with the coverage number updated honestly
